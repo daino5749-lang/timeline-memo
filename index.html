@@ -876,6 +876,15 @@
     cursor: pointer;
   }
   .tool-icon-btn:active { background: var(--surface-soft); }
+  .tool-icon-btn.recording {
+    color: var(--danger);
+    background: rgba(217, 83, 111, 0.14);
+    animation: micPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes micPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+  }
   .tool-icon-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .send-circle-btn {
     width: 40px;
@@ -1165,6 +1174,9 @@
         </button>
         <button class="tool-icon-btn" id="pickPhotoBtn" type="button" title="앨범 사진">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </button>
+        <button class="tool-icon-btn" id="voiceInputBtn" type="button" title="음성 입력">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
         </button>
         <button class="tool-icon-btn" id="insertTagBtn" type="button" title="태그 #">
           <svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
@@ -2430,7 +2442,18 @@
     updateComposerViewport();
     setTimeout(() => { inp.focus(); updateComposerViewport(); }, 40);
   }
+  let speechRec = null;
+  let isListening = false;
+  function stopVoiceInput() {
+    if (speechRec && isListening) {
+      try { speechRec.stop(); } catch {}
+    }
+    isListening = false;
+    const vb = document.getElementById('voiceInputBtn');
+    if (vb) vb.classList.remove('recording');
+  }
   function closeComposer() {
+    stopVoiceInput();
     const sheet = document.getElementById('composerSheet');
     sheet.classList.remove('open');
     sheet.style.height = '';
@@ -2477,6 +2500,52 @@
     renderComposerPhotos();
     syncSendReady();
   });
+  document.getElementById('voiceInputBtn').addEventListener('click', () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const inp = document.getElementById('memoInput');
+    if (!SR) {
+      inp.focus();
+      showToast('키보드 아래 마이크 버튼을 눌러 말씀해 주세요');
+      return;
+    }
+    if (isListening) {
+      stopVoiceInput();
+      return;
+    }
+    const baseText = inp.value;
+    speechRec = new SR();
+    speechRec.lang = 'ko-KR';
+    speechRec.interimResults = true;
+    speechRec.continuous = true;
+    speechRec.onstart = () => {
+      isListening = true;
+      document.getElementById('voiceInputBtn').classList.add('recording');
+    };
+    speechRec.onresult = (e) => {
+      let transcript = '';
+      for (let i = 0; i < e.results.length; i++) {
+        transcript += e.results[i][0].transcript;
+      }
+      const sep = baseText && !baseText.endsWith(' ') && !baseText.endsWith('\n') ? ' ' : '';
+      inp.value = baseText + sep + transcript;
+      syncSendReady();
+    };
+    speechRec.onerror = () => {
+      stopVoiceInput();
+      inp.focus();
+      showToast('키보드 아래 마이크 버튼으로도 바로 말할 수 있어요');
+    };
+    speechRec.onend = () => {
+      stopVoiceInput();
+    };
+    try {
+      speechRec.start();
+    } catch {
+      stopVoiceInput();
+      inp.focus();
+    }
+  });
+
   document.getElementById('insertTagBtn').addEventListener('click', () => {
     const inp = document.getElementById('memoInput');
     const v = inp.value;
