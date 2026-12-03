@@ -3909,6 +3909,9 @@
     if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
       const pull = Math.max(-14, Math.min(18, dy * 0.16));
       calWrap.style.transform = `translateY(${pull}px)`;
+    } else if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+      const pullX = Math.max(-22, Math.min(22, dx * 0.18));
+      calWrap.style.transform = `translateX(${pullX}px)`;
     }
   }, { passive: true });
   calWrap.addEventListener('touchend', (e) => {
@@ -3923,8 +3926,33 @@
       if (monthExpanded !== next) {
         toggleMonthSmooth(next);
       }
+    } else if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      const dir = dx < 0 ? 1 : -1;
+      if (monthExpanded) {
+        moveMonth(dir);
+      } else {
+        moveDay(dir * 7);
+      }
     }
   }, { passive: true });
+
+  function moveMonth(delta) {
+    const dt = parseDate(selectedDate);
+    const day = dt.getDate();
+    dt.setDate(1);
+    dt.setMonth(dt.getMonth() + delta);
+    const maxDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    dt.setDate(Math.min(day, maxDay));
+    selectedDate = todayStr(dt);
+    activeMemoId = null;
+    editingId = null;
+    editingTimeId = null;
+    confirmDeleteId = null;
+    mainEl.classList.remove('slide-next', 'slide-prev');
+    render();
+    void mainEl.offsetWidth;
+    mainEl.classList.add(delta > 0 ? 'slide-next' : 'slide-prev');
+  }
 
   function moveDay(delta) {
     const dt = parseDate(selectedDate);
