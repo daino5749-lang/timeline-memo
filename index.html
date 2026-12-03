@@ -448,6 +448,15 @@
     user-select: none;
     transition: transform 0.14s ease;
   }
+  .swipe-wrap, .swipe-wrap * {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .swipe-wrap input, .swipe-wrap textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
   .bubble-card.calc-plus, .bubble-card.calc-minus {
     animation: calcPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -2122,7 +2131,7 @@
             calcSelected.set(m.id, 1);
             activeMemoId = null;
             render();
-          }, 380);
+          }, 260);
         }, { passive: true });
         row.addEventListener('touchmove', (e) => {
           const dy = Math.abs(e.touches[0].clientY - startY);
