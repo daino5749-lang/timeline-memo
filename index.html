@@ -2590,11 +2590,10 @@
       testRow.appendChild(rangeWrap);
 
       const btnRow = document.createElement('div');
-      btnRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:4px;';
+      btnRow.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;';
       const todaySumBtn = document.createElement('button');
       todaySumBtn.type = 'button';
-      todaySumBtn.className = 'btn-primary';
-      todaySumBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;';
+      todaySumBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;border:none;border-radius:12px;background:var(--accent-soft);color:var(--accent-strong);font-weight:700;cursor:pointer;font-family:inherit;';
       todaySumBtn.textContent = '오늘 정리';
       todaySumBtn.addEventListener('click', () => {
         const tStr = todayStr();
@@ -2637,7 +2636,6 @@
         render();
         showToast(`${lo} ~ ${hi} 숫자 ${totalCnt}건을 한 번에 정리했어요`);
       });
-      testRow.appendChild(allBtn);
       topCard.appendChild(testRow);
       main.appendChild(topCard);
 
