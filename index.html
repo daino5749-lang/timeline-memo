@@ -841,35 +841,41 @@
   }
   .emo-fab:active { transform: scale(0.92); }
   .emo-bin-area {
-    flex: 1; position: relative; overflow-y: auto; padding: 8px 20px 100px;
+    flex: 1; position: relative; overflow: hidden; padding: 8px 16px 24px;
+    touch-action: none;
   }
-  .emo-bin-hint { text-align: center; font-size: 12.5px; color: #8c8c94; margin-bottom: 18px; }
+  .emo-bin-hint { text-align: center; font-size: 12.5px; color: #8c8c94; margin-bottom: 10px; pointer-events: none; }
   .emo-balls-wrap {
-    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px 22px; padding: 10px 8px;
+    position: relative; width: 100%; height: calc(100% - 34px);
+    overflow: hidden;
   }
   .emo-ball-btn {
-    border: none; background: transparent; padding: 4px; cursor: pointer;
-    transition: transform 0.18s; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45));
+    position: absolute; border: none; background: transparent; padding: 0; cursor: grab;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    filter: drop-shadow(0 10px 16px rgba(0,0,0,0.55));
+    will-change: transform, left, top;
   }
-  .emo-ball-btn:active { transform: scale(0.9); }
+  .emo-ball-btn.dragging { cursor: grabbing; z-index: 5; filter: drop-shadow(0 16px 24px rgba(0,0,0,0.68)); }
+  .emo-ball-btn img { display: block; pointer-events: none; width: 100%; height: 100%; object-fit: contain; }
   .emo-letter-backdrop {
-    position: absolute; inset: 0; background: rgba(0,0,0,0.58); z-index: 10;
+    position: absolute; inset: 0; background: rgba(0,0,0,0.62); z-index: 10;
     display: none; align-items: center; justify-content: center; padding: 24px;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
   .emo-letter-backdrop.open { display: flex; }
+  @keyframes letterUnfold {
+    0% { opacity: 0; transform: scale(0.28) rotate(-12deg); }
+    60% { opacity: 1; transform: scale(1.03) rotate(1deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
   .emo-letter-paper {
     width: 100%; max-width: 340px; min-height: 360px; max-height: 72vh; overflow-y: auto;
-    padding: 24px 22px 20px; position: relative; color: #242428;
-    background-color: #e4e6eb;
-    background-image:
-      linear-gradient(135deg, rgba(255,255,255,0.55) 25%, transparent 25%),
-      linear-gradient(225deg, rgba(0,0,0,0.06) 25%, transparent 25%),
-      linear-gradient(45deg, rgba(255,255,255,0.45) 25%, transparent 25%),
-      linear-gradient(315deg, rgba(0,0,0,0.05) 25%, #e4e6eb 25%);
-    background-size: 64px 64px;
-    box-shadow: 0 18px 42px rgba(0,0,0,0.55);
+    padding: 26px 22px 20px; position: relative; color: #242428;
+    background: #ebedf0 url('crumpled-paper.jpg') center/cover no-repeat;
+    box-shadow: 0 22px 48px rgba(0,0,0,0.62);
     border-radius: 3px;
     display: flex; flex-direction: column;
+    animation: letterUnfold 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .emo-letter-close {
     position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
@@ -1487,8 +1493,9 @@
       <button class="emo-icon-btn" id="emoCloseBtn2" type="button" title="Memo로 돌아가기">✕</button>
     </div>
     <div class="emo-bin-area">
-      <div class="emo-bin-hint">종이를 누르면 버린 감정을 다시 볼 수 있어요.</div>
+      <div class="emo-bin-hint">종이를 드래그해 움직이고, 누르면 내용을 다시 볼 수 있어요.</div>
       <div class="emo-balls-wrap" id="emoBallsWrap"></div>
+      <canvas id="emoFireCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15;"></canvas>
     </div>
     <button class="emo-fab" id="emoBurnAllBtn" type="button" title="모두 태우기" style="font-size:24px;">🔥</button>
   </div>
@@ -4499,45 +4506,163 @@
     function saveEmos(arr) {
       try { localStorage.setItem(EMO_KEY, JSON.stringify(arr)); } catch {}
     }
-    function paperSvg(size, rot) {
-      return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="transform:rotate(${rot}deg)">
-        <polygon points="48,6 76,16 92,42 84,74 58,92 26,86 8,58 16,24" fill="#c7cad1"/>
-        <polygon points="48,6 76,16 54,44 26,34" fill="#e2e5ec"/>
-        <polygon points="76,16 92,42 68,54 54,44" fill="#b4b8c2"/>
-        <polygon points="92,42 84,74 58,64 68,54" fill="#9ea3af"/>
-        <polygon points="84,74 58,92 46,68 58,64" fill="#8b909c"/>
-        <polygon points="58,92 26,86 38,58 46,68" fill="#a8acb8"/>
-        <polygon points="26,86 8,58 34,48 38,58" fill="#bfc3cd"/>
-        <polygon points="8,58 16,24 38,38 34,48" fill="#d4d7df"/>
-        <polygon points="16,24 48,6 54,44 38,38" fill="#eceef3"/>
-        <polygon points="38,38 54,44 46,68 34,48" fill="#b9bdc7"/>
-      </svg>`;
-    }
     function renderBin() {
       const list = loadEmos();
       ballsWrap.innerHTML = '';
       if (!list.length) {
         const empty = document.createElement('div');
-        empty.style.cssText = 'color:#7a7a82;font-size:13px;padding:48px 0;text-align:center;';
+        empty.style.cssText = 'color:#7a7a82;font-size:13px;padding:64px 0;text-align:center;';
         empty.textContent = '쓰레기통이 비어 있어요';
         ballsWrap.appendChild(empty);
         return;
       }
+      const rect = ballsWrap.getBoundingClientRect();
+      const wrapW = rect.width || window.innerWidth - 32;
+      const wrapH = rect.height || window.innerHeight - 200;
+      let changedPos = false;
       list.forEach((em, idx) => {
+        const size = em.size || (78 + ((idx * 19) % 28));
+        const rot = em.rot !== undefined ? em.rot : (((idx * 47) % 70) - 35);
+        if (em.x === undefined || em.y === undefined) {
+          const cols = Math.max(2, Math.floor(wrapW / 100));
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          em.x = Math.max(10, Math.min(wrapW - size - 10, (col + 0.15 + ((idx * 13) % 30) / 100) * (wrapW / cols)));
+          em.y = Math.max(10, Math.min(wrapH - size - 70, 20 + row * 95 + ((idx * 23) % 30)));
+          em.size = size;
+          em.rot = rot;
+          changedPos = true;
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'emo-ball-btn';
-        const size = 64 + ((idx * 17) % 24);
-        const rot = ((idx * 47) % 70) - 35;
-        btn.innerHTML = paperSvg(size, rot);
-        btn.addEventListener('click', () => {
-          activeLetterId = em.id;
-          document.getElementById('emoLetterTime').textContent = em.time;
-          document.getElementById('emoLetterText').textContent = em.text;
-          letterModal.classList.add('open');
+        btn.style.width = size + 'px';
+        btn.style.height = size + 'px';
+        btn.style.left = em.x + 'px';
+        btn.style.top = em.y + 'px';
+        btn.style.transform = `rotate(${rot}deg)`;
+        const img = document.createElement('img');
+        img.src = 'crumpled-ball.png';
+        img.alt = '구겨진 종이';
+        btn.appendChild(img);
+
+        let sx = 0, sy = 0, ox = em.x, oy = em.y, vx = 0, vy = 0, lx = 0, ly = 0, moved = false, dragging = false;
+        const onStart = (px, py) => {
+          dragging = true; moved = false;
+          sx = px; sy = py; lx = px; ly = py;
+          ox = parseFloat(btn.style.left) || em.x;
+          oy = parseFloat(btn.style.top) || em.y;
+          vx = 0; vy = 0;
+          btn.classList.add('dragging');
+          btn.style.transition = 'none';
+        };
+        const onMove = (px, py) => {
+          if (!dragging) return;
+          const dx = px - sx, dy = py - sy;
+          if (!moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) moved = true;
+          if (!moved) return;
+          vx = px - lx; vy = py - ly; lx = px; ly = py;
+          const r2 = ballsWrap.getBoundingClientRect();
+          const maxX = Math.max(0, (r2.width || wrapW) - size);
+          const maxY = Math.max(0, (r2.height || wrapH) - size);
+          const nx = Math.max(0, Math.min(maxX, ox + dx));
+          const ny = Math.max(0, Math.min(maxY, oy + dy));
+          btn.style.left = nx + 'px';
+          btn.style.top = ny + 'px';
+          btn.style.transform = `rotate(${rot + Math.max(-18, Math.min(18, vx * 1.4))}deg) scale(1.07)`;
+        };
+        const onEnd = () => {
+          if (!dragging) return;
+          dragging = false;
+          btn.classList.remove('dragging');
+          if (!moved) {
+            btn.style.transform = `rotate(${rot}deg)`;
+            activeLetterId = em.id;
+            document.getElementById('emoLetterTime').textContent = em.time;
+            document.getElementById('emoLetterText').textContent = em.text;
+            letterModal.classList.add('open');
+            return;
+          }
+          const r2 = ballsWrap.getBoundingClientRect();
+          const maxX = Math.max(0, (r2.width || wrapW) - size);
+          const maxY = Math.max(0, (r2.height || wrapH) - size);
+          const curX = parseFloat(btn.style.left) || em.x;
+          const curY = parseFloat(btn.style.top) || em.y;
+          const finalX = Math.max(0, Math.min(maxX, curX + vx * 3.5));
+          const finalY = Math.max(0, Math.min(maxY, curY + vy * 3.5));
+          btn.style.transition = 'left 0.32s cubic-bezier(0.22, 1, 0.36, 1), top 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s ease';
+          btn.style.left = finalX + 'px';
+          btn.style.top = finalY + 'px';
+          btn.style.transform = `rotate(${rot}deg)`;
+          em.x = finalX; em.y = finalY;
+          const latest = loadEmos();
+          const target = latest.find(it => it.id === em.id);
+          if (target) { target.x = finalX; target.y = finalY; saveEmos(latest); }
+        };
+        btn.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          onStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        btn.addEventListener('touchmove', (e) => {
+          if (!dragging) return;
+          e.preventDefault();
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+        btn.addEventListener('touchend', onEnd, { passive: true });
+        btn.addEventListener('mousedown', (e) => {
+          onStart(e.clientX, e.clientY);
+          const mm = (ev) => onMove(ev.clientX, ev.clientY);
+          const mu = () => { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); onEnd(); };
+          window.addEventListener('mousemove', mm);
+          window.addEventListener('mouseup', mu);
         });
         ballsWrap.appendChild(btn);
       });
+      if (changedPos) saveEmos(list);
+    }
+
+    function playFireEffect(onDone) {
+      const canvas = document.getElementById('emoFireCanvas');
+      if (!canvas) { onDone(); return; }
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width || window.innerWidth;
+      canvas.height = rect.height || window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      const particles = [];
+      for (let i = 0; i < 85; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: canvas.height * (0.45 + Math.random() * 0.55),
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: -(2.5 + Math.random() * 5.5),
+          r: 8 + Math.random() * 22,
+          life: 1,
+          decay: 0.014 + Math.random() * 0.02,
+          hue: 10 + Math.random() * 35
+        });
+      }
+      function step() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx + Math.sin(p.y * 0.04) * 0.8;
+          p.y += p.vy;
+          p.life -= p.decay;
+          const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
+          grad.addColorStop(0, `hsla(${p.hue + 20}, 100%, 72%, ${Math.max(0, p.life)})`);
+          grad.addColorStop(0.5, `hsla(${p.hue}, 100%, 52%, ${Math.max(0, p.life * 0.7)})`);
+          grad.addColorStop(1, `hsla(0, 100%, 30%, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        if (alive) requestAnimationFrame(step);
+        else { ctx.clearRect(0, 0, canvas.width, canvas.height); onDone(); }
+      }
+      requestAnimationFrame(step);
     }
     function showWrite() {
       const n = new Date();
@@ -4598,11 +4723,11 @@
     document.getElementById('emoBurnOkBtn').addEventListener('click', () => {
       burnConfirmModal.classList.remove('open');
       ballsWrap.classList.add('emo-burn-anim');
-      setTimeout(() => {
+      playFireEffect(() => {
         saveEmos([]);
         ballsWrap.classList.remove('emo-burn-anim');
         renderBin();
-      }, 450);
+      });
     });
   })();
 
