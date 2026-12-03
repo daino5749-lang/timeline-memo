@@ -1529,6 +1529,7 @@
   let trashExpanded = false;
   let trashSelectMode = false;
   let highlightMemoId = null;
+  const expandedSummaryDates = new Set();
   let activeMemoId = null;
   let calcMode = false;
   const calcSelected = new Map();
@@ -2731,10 +2732,11 @@
             const sumBadge = document.createElement('span');
             sumBadge.style.cssText = 'display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:13.5px;font-weight:800;';
             sumBadge.textContent = `합계 ${fmtSum}`;
+            const isDateOpen = expandedSummaryDates.has(s.date);
             const chev = document.createElement('span');
             chev.className = 'sum-chevron';
             chev.style.cssText = 'font-size:11.5px;color:var(--text-sub);';
-            chev.textContent = '상세 ▾';
+            chev.textContent = isDateOpen ? '접기 ▴' : '상세 ▾';
             left.appendChild(dateLink);
             left.appendChild(sumBadge);
             left.appendChild(chev);
@@ -2768,7 +2770,7 @@
             wrapRow.appendChild(row);
 
             const detailBox = document.createElement('div');
-            detailBox.style.cssText = 'display:none;margin-top:8px;padding-top:6px;line-height:1.7;';
+            detailBox.style.cssText = `display:${isDateOpen ? 'block' : 'none'};margin-top:8px;padding-top:6px;line-height:1.7;`;
             if (!entryList.length) {
               detailBox.textContent = '-';
             } else {
@@ -2809,6 +2811,8 @@
 
             row.addEventListener('click', () => {
               const open = detailBox.style.display === 'block';
+              if (open) expandedSummaryDates.delete(s.date);
+              else expandedSummaryDates.add(s.date);
               detailBox.style.display = open ? 'none' : 'block';
               const chev = left.querySelector('.sum-chevron');
               if (chev) chev.textContent = open ? '상세 ▾' : '접기 ▴';
@@ -3349,12 +3353,17 @@
   }
 
   function render() {
+    const mainEl = document.getElementById('mainContent');
+    const prevScroll = mainEl ? mainEl.scrollTop : 0;
     const allMemos = loadMemos();
     renderCalendar(allMemos);
     renderMain(allMemos);
     renderQuickPills();
     updateExport(allMemos);
     renderCalcBar(allMemos);
+    if (mainEl && prevScroll > 0 && currentTab === 'summary') {
+      mainEl.scrollTop = prevScroll;
+    }
     if (highlightMemoId) {
       setTimeout(() => {
         const hl = document.querySelector('[data-highlighted="1"]');
