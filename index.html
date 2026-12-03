@@ -3431,7 +3431,7 @@
           byMonthTrash.get(ym).push(t);
         });
         const curYmTrash = todayStr().slice(0, 7);
-        Array.from(byMonthTrash.entries()).forEach(([ym, mItems], mIdx) => {
+        Array.from(byMonthTrash.entries()).sort((a, b) => b[0].localeCompare(a[0])).forEach(([ym, mItems], mIdx) => {
           const mBox = document.createElement('div');
           mBox.style.cssText = 'margin-top:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);';
           const mHead = document.createElement('div');
@@ -3515,7 +3515,7 @@
             if (!byDateTrash.has(dKey)) byDateTrash.set(dKey, []);
             byDateTrash.get(dKey).push(t);
           });
-          Array.from(byDateTrash.entries()).forEach(([dKey, dItems], dIdx) => {
+          Array.from(byDateTrash.entries()).sort((a, b) => b[0].localeCompare(a[0])).forEach(([dKey, dItems], dIdx) => {
             const dWrap = document.createElement('div');
             dWrap.style.cssText = 'border-top:1px solid var(--border);';
             const dHead = document.createElement('div');
