@@ -1558,12 +1558,11 @@
 
     if (!hasSummary) {
       const fmtSum = Number.isInteger(mergedSum) ? mergedSum.toLocaleString('ko-KR') : Number(mergedSum.toFixed(4)).toLocaleString('ko-KR');
-      const lastTime = (numItems[numItems.length - 1] && numItems[numItems.length - 1].time) || timeStr();
       const sumId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       localStorage.setItem(MEMO_PREFIX + sumId, JSON.stringify({
         id: sumId,
         date: targetDate,
-        time: lastTime,
+        time: '23:59',
         text: `합계 ${fmtSum}`,
         photos: [],
         autoSummary: true,
