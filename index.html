@@ -1526,38 +1526,58 @@
   }
   function rollupDateNumbers(targetDate) {
     const all = loadMemos();
-    const dayItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text)));
-    const numItems = dayItems.filter(m => isPureNumberMemo(m.text));
-    if (!dayItems.length) return null;
-    if (numItems.length) {
-      const newEntries = numItems.map(m => ({
-        time: m.time || '',
-        val: Number(String(m.text).replace(/,/g, '').trim())
-      })).filter(e => Number.isFinite(e.val));
-      let existing = null;
-      try { existing = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate)); } catch {}
-      const prevEntries = existing && Array.isArray(existing.entries)
-        ? existing.entries
-        : (existing && Array.isArray(existing.nums) ? existing.nums.map(n => ({ time: '', val: n })) : []);
-      const mergedEntries = prevEntries.concat(newEntries).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-      const mergedSum = mergedEntries.reduce((a, b) => a + b.val, 0);
-      localStorage.setItem(SUMMARY_PREFIX + targetDate, JSON.stringify({
-        date: targetDate,
-        entries: mergedEntries,
-        nums: mergedEntries.map(e => e.val),
-        sum: mergedSum,
-        updatedAt: new Date().toISOString()
-      }));
-    }
-    dayItems.forEach(m => {
+    const numItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && isPureNumberMemo(m.text));
+    const hasSummary = all.some(m => m.date === targetDate && isSummaryMemo(m.text));
+    if (!numItems.length) return null;
+
+    const newEntries = numItems.map(m => ({
+      time: m.time || '',
+      val: Number(String(m.text).replace(/,/g, '').trim())
+    })).filter(e => Number.isFinite(e.val));
+    let existing = null;
+    try { existing = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate)); } catch {}
+    const prevEntries = existing && Array.isArray(existing.entries)
+      ? existing.entries
+      : (existing && Array.isArray(existing.nums) ? existing.nums.map(n => ({ time: '', val: n })) : []);
+    const mergedEntries = prevEntries.concat(newEntries).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const mergedSum = mergedEntries.reduce((a, b) => a + b.val, 0);
+    localStorage.setItem(SUMMARY_PREFIX + targetDate, JSON.stringify({
+      date: targetDate,
+      entries: mergedEntries,
+      nums: mergedEntries.map(e => e.val),
+      sum: mergedSum,
+      updatedAt: new Date().toISOString()
+    }));
+
+    numItems.forEach(m => {
       try {
         localStorage.setItem(TRASH_PREFIX + m.id, JSON.stringify({ ...m, deletedAt: new Date().toISOString() }));
         localStorage.removeItem(MEMO_PREFIX + m.id);
       } catch {}
     });
-    return { count: numItems.length, totalRemoved: dayItems.length };
+
+    if (!hasSummary) {
+      const fmtSum = Number.isInteger(mergedSum) ? mergedSum.toLocaleString('ko-KR') : Number(mergedSum.toFixed(4)).toLocaleString('ko-KR');
+      const lastTime = (numItems[numItems.length - 1] && numItems[numItems.length - 1].time) || timeStr();
+      const sumId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem(MEMO_PREFIX + sumId, JSON.stringify({
+        id: sumId,
+        date: targetDate,
+        time: lastTime,
+        text: `합계 ${fmtSum}`,
+        photos: [],
+        autoSummary: true,
+        createdAt: new Date().toISOString()
+      }));
+    }
+    return { count: numItems.length, totalRemoved: numItems.length };
   }
   function restoreDateNumbers(targetDate) {
+    loadMemos().forEach(m => {
+      if (m.date === targetDate && m.autoSummary) {
+        localStorage.removeItem(MEMO_PREFIX + m.id);
+      }
+    });
     let restored = 0;
     const keysToRestore = [];
     for (let i = 0; i < localStorage.length; i++) {
