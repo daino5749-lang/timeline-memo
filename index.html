@@ -1380,7 +1380,13 @@
   .confirm-desc { font-size: 13px; color: var(--text-sub); line-height: 1.45; margin-bottom: 14px; }
   .confirm-btns { display: flex; gap: 8px; }
   .confirm-btns button { flex: 1; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
-  input, textarea, select { font-size: 16px !important; }
+  input, textarea, select { font-size: 16px !important; font-family: var(--custom-font) !important; }
+  input[type="time"]::-webkit-datetime-edit,
+  input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+  input[type="time"]::-webkit-datetime-edit-text,
+  input[type="time"]::-webkit-datetime-edit-hour-field,
+  input[type="time"]::-webkit-datetime-edit-minute-field,
+  input[type="time"]::-webkit-datetime-edit-ampm-field { font-family: var(--custom-font) !important; }
 </style>
 </head>
 <body>
@@ -2675,8 +2681,8 @@
             const revBtn = document.createElement('button');
             revBtn.type = 'button';
             revBtn.className = 'act-btn';
-            revBtn.style.cssText = 'font-size:11.5px;padding:4px 9px;border-radius:10px;';
-            revBtn.textContent = m.photos.length > 1 ? `📷 사진 ${m.photos.length}장 보기` : '📷 사진 보기';
+            revBtn.style.cssText = 'font-size:13px;padding:4px 9px;border-radius:10px;line-height:1.2;';
+            revBtn.textContent = m.photos.length > 1 ? `📷 ${m.photos.length}` : '📷';
             revBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               window.revealedPhotoMemoIds.add(m.id);
