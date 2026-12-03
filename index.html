@@ -773,7 +773,7 @@
     max-width: 900px;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
     padding: 3px;
     background: var(--surface-soft);
@@ -787,7 +787,7 @@
     top: 3px;
     left: 3px;
     bottom: 3px;
-    width: calc((100% - 14px) / 3);
+    width: calc((100% - 18px) / 4);
     background: var(--accent-soft);
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -1288,6 +1288,9 @@
     </button>
     <button class="tab-btn" data-tab="settings" type="button" title="설정">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="trash" type="button" title="휴지통">
+      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
     </button>
   </div>
 </nav>
@@ -3237,27 +3240,20 @@
       card5.appendChild(fRow);
       main.appendChild(card5);
 
+    } else if (currentTab === 'trash') {
       const trashItems = loadTrash();
       const card6 = document.createElement('div');
       card6.className = 'panel-card';
       const tHead = document.createElement('div');
-      tHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;cursor:pointer;' + (trashExpanded ? 'margin-bottom:8px;' : '');
+      tHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
       const tTitle = document.createElement('div');
       tTitle.className = 'panel-title';
       tTitle.style.marginBottom = '0';
       tTitle.textContent = `🗑️ 휴지통 (${trashItems.length})`;
       tHead.appendChild(tTitle);
-      const tChev = document.createElement('span');
-      tChev.style.cssText = 'font-size:12.5px;color:var(--text-sub);';
-      tChev.textContent = trashExpanded ? '접기 ▴' : '열기 ▾';
-      tHead.appendChild(tChev);
-      tHead.addEventListener('click', () => {
-        trashExpanded = !trashExpanded;
-        render();
-      });
       card6.appendChild(tHead);
 
-      if (trashExpanded) {
+      if (true) {
         if (trashItems.length) {
           const tHeadBtns = document.createElement('div');
           tHeadBtns.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap;';
@@ -3583,7 +3579,7 @@
         });
       }
       }
-      main.insertBefore(card6, main.firstChild);
+      main.appendChild(card6);
     }
   }
 
@@ -3812,7 +3808,7 @@
   });
 
   // Bottom tabs + Liquid Glass finger drag sliding
-  const TAB_ORDER = ['timeline', 'search', 'settings'];
+  const TAB_ORDER = ['timeline', 'search', 'settings', 'trash'];
   function updateTabIndicator(customX = null, dragging = false) {
     const ind = document.getElementById('tabIndicator');
     if (!ind) return;
