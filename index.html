@@ -787,7 +787,7 @@
     top: 3px;
     left: 3px;
     bottom: 3px;
-    width: calc((100% - 22px) / 5);
+    width: calc((100% - 18px) / 4);
     background: var(--accent-soft);
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -1249,9 +1249,6 @@
     <div class="tab-indicator" id="tabIndicator"></div>
     <button class="tab-btn active" data-tab="timeline" type="button" title="타임라인">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
-    </button>
-    <button class="tab-btn" data-tab="tags" type="button" title="태그">
-      <svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
     </button>
     <button class="tab-btn" data-tab="summary" type="button" title="합계 기록">
       <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
@@ -3034,7 +3031,7 @@
   });
 
   // Bottom tabs + Liquid Glass finger drag sliding
-  const TAB_ORDER = ['timeline', 'tags', 'summary', 'search', 'settings'];
+  const TAB_ORDER = ['timeline', 'summary', 'search', 'settings'];
   function updateTabIndicator(customX = null, dragging = false) {
     const ind = document.getElementById('tabIndicator');
     if (!ind) return;
