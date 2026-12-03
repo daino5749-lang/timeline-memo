@@ -753,6 +753,44 @@
   }
   .fab-mini-scroll:active { transform: scale(0.9); }
   .fab-mini-scroll svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  @keyframes emoCrumple {
+    0% { transform: scale(1) rotate(0deg); opacity: 1; }
+    50% { transform: scale(0.55) rotate(-8deg); opacity: 0.85; border-radius: 28px; }
+    100% { transform: scale(0.15) rotate(16deg) translateY(18px); opacity: 0; }
+  }
+  @keyframes emoBurn {
+    0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+    40% { transform: scale(1.12); opacity: 0.9; filter: brightness(1.4) drop-shadow(0 0 10px rgba(255,110,50,0.8)); }
+    100% { transform: scale(0.2) translateY(-14px); opacity: 0; }
+  }
+  .emo-crumple-anim { animation: emoCrumple 0.45s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+  .emo-burn-anim { animation: emoBurn 0.48s ease-out forwards; }
+  .emo-basket {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px;
+    min-height: 58px;
+    border-radius: 14px;
+    background: var(--surface-soft);
+    border: 1px dashed var(--border);
+    align-items: center;
+  }
+  .emo-paper-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .emo-paper-btn:active { transform: scale(0.9); }
+  .emo-paper-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
   .fab-add {
     pointer-events: auto;
     width: 40px;
@@ -3363,6 +3401,152 @@
       main.appendChild(card5);
 
     } else if (currentTab === 'trash') {
+      const EMO_KEY = 'emo_trash_list';
+      function loadEmos() {
+        try { const arr = JSON.parse(localStorage.getItem(EMO_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch { return []; }
+      }
+      function saveEmos(arr) {
+        try { localStorage.setItem(EMO_KEY, JSON.stringify(arr)); } catch {}
+      }
+      const emos = loadEmos();
+      const emoCard = document.createElement('div');
+      emoCard.className = 'panel-card';
+      const emoHead = document.createElement('div');
+      emoHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
+      const emoTitle = document.createElement('div');
+      emoTitle.className = 'panel-title';
+      emoTitle.style.marginBottom = '0';
+      emoTitle.textContent = `🔥 감정 쓰레기통 (${emos.length})`;
+      emoHead.appendChild(emoTitle);
+      if (emos.length) {
+        const burnAllBtn = document.createElement('button');
+        burnAllBtn.type = 'button';
+        burnAllBtn.className = 'act-btn danger';
+        burnAllBtn.textContent = '전체 태우기 🔥';
+        burnAllBtn.addEventListener('click', () => {
+          const modal = document.getElementById('confirmModal');
+          document.getElementById('confirmTitle').textContent = '구겨진 생각들을 모두 태울까요?';
+          document.getElementById('confirmDesc').textContent = `${emos.length}개의 감정 메모가 완전히 사라져요.`;
+          modal.classList.add('open');
+          const okBtn = document.getElementById('confirmOkBtn');
+          const cancelBtn = document.getElementById('confirmCancelBtn');
+          okBtn.textContent = '태우기 🔥';
+          const close = () => { modal.classList.remove('open'); okBtn.textContent = '비우기'; };
+          okBtn.onclick = () => {
+            close();
+            saveEmos([]);
+            window._activeEmoId = null;
+            render();
+            showToast('모두 태워서 날려 보냈어요 🔥');
+          };
+          cancelBtn.onclick = close;
+          modal.onclick = (ev) => { if (ev.target === modal) close(); };
+        });
+        emoHead.appendChild(burnAllBtn);
+      }
+      emoCard.appendChild(emoHead);
+
+      const emoInp = document.createElement('textarea');
+      emoInp.rows = 2;
+      emoInp.placeholder = '털어놓고 싶은 잡다한 생각이나 감정을 적어 보세요...';
+      emoInp.style.cssText = 'width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:16px !important;resize:none;outline:none;box-sizing:border-box;';
+      const emoBtnRow = document.createElement('div');
+      emoBtnRow.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin-top:6px;margin-bottom:10px;';
+      const crumpleBtn = document.createElement('button');
+      crumpleBtn.type = 'button';
+      crumpleBtn.className = 'btn-primary';
+      crumpleBtn.style.cssText = 'padding:7px 14px;font-size:13px;';
+      crumpleBtn.textContent = '구겨 넣기 🗞️';
+      crumpleBtn.addEventListener('click', () => {
+        const txt = emoInp.value.trim();
+        if (!txt) return;
+        const now = new Date();
+        const item = {
+          id: 'emo_' + Date.now(),
+          text: txt,
+          time: `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+        };
+        emoInp.classList.add('emo-crumple-anim');
+        setTimeout(() => {
+          const next = [item, ...loadEmos()];
+          saveEmos(next);
+          render();
+          showToast('구겨서 쓰레기통에 넣었어요 🗞️');
+        }, 420);
+      });
+      const instantBurnBtn = document.createElement('button');
+      instantBurnBtn.type = 'button';
+      instantBurnBtn.className = 'act-btn danger';
+      instantBurnBtn.style.cssText = 'padding:7px 12px;font-size:13px;';
+      instantBurnBtn.textContent = '바로 태우기 🔥';
+      instantBurnBtn.addEventListener('click', () => {
+        if (!emoInp.value.trim()) return;
+        emoInp.classList.add('emo-burn-anim');
+        setTimeout(() => {
+          emoInp.value = '';
+          emoInp.classList.remove('emo-burn-anim');
+          showToast('연기처럼 태워 날렸어요 🔥');
+        }, 450);
+      });
+      emoBtnRow.appendChild(instantBurnBtn);
+      emoBtnRow.appendChild(crumpleBtn);
+      emoCard.appendChild(emoInp);
+      emoCard.appendChild(emoBtnRow);
+
+      const basket = document.createElement('div');
+      basket.className = 'emo-basket';
+      if (!emos.length) {
+        const em = document.createElement('span');
+        em.style.cssText = 'font-size:12px;color:var(--text-muted);width:100%;text-align:center;';
+        em.textContent = '구겨 넣은 생각들이 이곳에 모여요 (탭하면 다시 볼 수 있어요)';
+        basket.appendChild(em);
+      } else {
+        emos.forEach(emItem => {
+          const pb = document.createElement('button');
+          pb.type = 'button';
+          pb.className = 'emo-paper-btn' + (window._activeEmoId === emItem.id ? ' active' : '');
+          pb.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l4-3 5 2 5-1-1 6 2 5-5 4-6-2-4 1 1-6z"/><path d="M9 9l4 3-2 4"/><path d="M14 8l2 4"/></svg><span style="font-size:10px;">${emItem.time}</span>`;
+          pb.addEventListener('click', () => {
+            window._activeEmoId = (window._activeEmoId === emItem.id) ? null : emItem.id;
+            render();
+          });
+          basket.appendChild(pb);
+        });
+      }
+      emoCard.appendChild(basket);
+
+      if (window._activeEmoId) {
+        const opened = emos.find(x => x.id === window._activeEmoId);
+        if (opened) {
+          const preview = document.createElement('div');
+          preview.style.cssText = 'margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);';
+          const pMeta = document.createElement('div');
+          pMeta.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:11.5px;color:var(--text-muted);';
+          pMeta.innerHTML = `<span>🗞️ ${opened.time}에 구겨 넣은 생각</span>`;
+          const burnOneBtn = document.createElement('button');
+          burnOneBtn.type = 'button';
+          burnOneBtn.className = 'act-btn danger';
+          burnOneBtn.textContent = '태워 없애기 🔥';
+          burnOneBtn.addEventListener('click', () => {
+            preview.classList.add('emo-burn-anim');
+            setTimeout(() => {
+              saveEmos(loadEmos().filter(x => x.id !== opened.id));
+              window._activeEmoId = null;
+              render();
+              showToast('깨끗이 태워 없앴어요 🔥');
+            }, 430);
+          });
+          pMeta.appendChild(burnOneBtn);
+          const pBody = document.createElement('div');
+          pBody.style.cssText = 'font-size:13.5px;color:var(--text);white-space:pre-wrap;line-height:1.5;word-break:break-word;';
+          pBody.textContent = opened.text;
+          preview.appendChild(pMeta);
+          preview.appendChild(pBody);
+          emoCard.appendChild(preview);
+        }
+      }
+      main.appendChild(emoCard);
+
       const trashItems = loadTrash();
       const card6 = document.createElement('div');
       card6.className = 'panel-card';
