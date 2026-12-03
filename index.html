@@ -3019,6 +3019,31 @@
         });
         swWrap.appendChild(sb);
       });
+      let customThemes = [];
+      try { customThemes = JSON.parse(localStorage.getItem('cfg_custom_themes') || '[]'); } catch {}
+      customThemes.forEach((hex, cIdx) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;display:inline-flex;';
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'swatch-btn' + (curTheme.toLowerCase() === hex.toLowerCase() ? ' active' : '');
+        sb.style.background = hex;
+        sb.title = hex;
+        sb.addEventListener('click', () => { setTheme(hex); render(); });
+        const xb = document.createElement('button');
+        xb.type = 'button';
+        xb.textContent = '×';
+        xb.style.cssText = 'position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;border:none;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;line-height:15px;padding:0;cursor:pointer;';
+        xb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          customThemes.splice(cIdx, 1);
+          localStorage.setItem('cfg_custom_themes', JSON.stringify(customThemes));
+          render();
+        });
+        wrap.appendChild(sb);
+        wrap.appendChild(xb);
+        swWrap.appendChild(wrap);
+      });
       const cpWrap = document.createElement('label');
       cpWrap.className = 'color-picker-wrap' + (curTheme.startsWith('#') ? ' active' : '');
       cpWrap.title = '색상표에서 직접 고르기';
@@ -3030,10 +3055,25 @@
       });
       cpInp.addEventListener('change', (e) => {
         setTheme(e.target.value);
-        render();
       });
       cpWrap.appendChild(cpInp);
       swWrap.appendChild(cpWrap);
+      const saveThemeColorBtn = document.createElement('button');
+      saveThemeColorBtn.type = 'button';
+      saveThemeColorBtn.className = 'act-btn';
+      saveThemeColorBtn.textContent = '+ 저장';
+      saveThemeColorBtn.addEventListener('click', () => {
+        const hex = cpInp.value || getTheme();
+        if (!hex.startsWith('#')) { showToast('색상표에서 색을 먼저 골라 주세요'); return; }
+        if (!customThemes.includes(hex)) {
+          customThemes.push(hex);
+          localStorage.setItem('cfg_custom_themes', JSON.stringify(customThemes));
+        }
+        setTheme(hex);
+        render();
+        showToast('테마 색상표에 추가했어요');
+      });
+      swWrap.appendChild(saveThemeColorBtn);
       card4.appendChild(swWrap);
 
       const bgTitle = document.createElement('div');
@@ -3055,6 +3095,32 @@
         sb.addEventListener('click', () => { setBgTheme(b.id); render(); });
         bgWrap.appendChild(sb);
       });
+      let customBgs = [];
+      try { customBgs = JSON.parse(localStorage.getItem('cfg_custom_bgs') || '[]'); } catch {}
+      customBgs.forEach((hex, bIdx) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;display:inline-flex;';
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'swatch-btn' + (curBg.toLowerCase() === hex.toLowerCase() ? ' active' : '');
+        sb.style.background = hex;
+        sb.style.borderColor = curBg.toLowerCase() === hex.toLowerCase() ? 'var(--text)' : 'rgba(0,0,0,0.12)';
+        sb.title = hex;
+        sb.addEventListener('click', () => { setBgTheme(hex); render(); });
+        const xb = document.createElement('button');
+        xb.type = 'button';
+        xb.textContent = '×';
+        xb.style.cssText = 'position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;border:none;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;line-height:15px;padding:0;cursor:pointer;';
+        xb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          customBgs.splice(bIdx, 1);
+          localStorage.setItem('cfg_custom_bgs', JSON.stringify(customBgs));
+          render();
+        });
+        wrap.appendChild(sb);
+        wrap.appendChild(xb);
+        bgWrap.appendChild(wrap);
+      });
       const bgCpWrap = document.createElement('label');
       bgCpWrap.className = 'color-picker-wrap' + (curBg.startsWith('#') ? ' active' : '');
       bgCpWrap.title = '배경색 직접 고르기';
@@ -3062,9 +3128,25 @@
       bgCpInp.type = 'color';
       bgCpInp.value = curBg.startsWith('#') ? curBg : '#ecebec';
       bgCpInp.addEventListener('input', (e) => setBgTheme(e.target.value));
-      bgCpInp.addEventListener('change', (e) => { setBgTheme(e.target.value); render(); });
+      bgCpInp.addEventListener('change', (e) => setBgTheme(e.target.value));
       bgCpWrap.appendChild(bgCpInp);
       bgWrap.appendChild(bgCpWrap);
+      const saveBgColorBtn = document.createElement('button');
+      saveBgColorBtn.type = 'button';
+      saveBgColorBtn.className = 'act-btn';
+      saveBgColorBtn.textContent = '+ 저장';
+      saveBgColorBtn.addEventListener('click', () => {
+        const hex = bgCpInp.value || getBgTheme();
+        if (!hex.startsWith('#')) { showToast('색상표에서 색을 먼저 골라 주세요'); return; }
+        if (!customBgs.includes(hex)) {
+          customBgs.push(hex);
+          localStorage.setItem('cfg_custom_bgs', JSON.stringify(customBgs));
+        }
+        setBgTheme(hex);
+        render();
+        showToast('배경 색상표에 추가했어요');
+      });
+      bgWrap.appendChild(saveBgColorBtn);
       card4.appendChild(bgWrap);
       main.appendChild(card4);
 
