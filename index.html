@@ -1030,9 +1030,42 @@
   const CFG_QUICK_KEY = 'cfg_quick_btns';
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
   const CFG_THEME_KEY = 'cfg_theme';
+  const CFG_BG_KEY = 'cfg_bg';
   const CFG_FONT_SIZE_KEY = 'cfg_font_size';
   const CFG_MEMO_GAP_KEY = 'cfg_memo_gap';
   const DEFAULT_QUICK = ['1', '2'];
+
+  const BG_THEMES = [
+    { id: 'gray', name: '기본 그레이', value: '#ecebec', swatch: '#ecebec' },
+    { id: 'white', name: '퓨어 화이트', value: '#ffffff', swatch: '#ffffff' },
+    { id: 'cream', name: '웜 크림', value: '#f8f4ee', swatch: '#f8f4ee' },
+    { id: 'blush', name: '블러쉬 핑크', value: '#faf0f3', swatch: '#fae3ea' },
+    { id: 'mist', name: '스카이 미스트', value: '#eef4fa', swatch: '#e1eef9' },
+    { id: 'glass', name: '리퀴드 글라스', value: 'radial-gradient(circle at 12% 10%, rgba(255, 206, 224, 0.55), transparent 45%), radial-gradient(circle at 88% 22%, rgba(215, 222, 255, 0.45), transparent 45%), radial-gradient(circle at 50% 85%, rgba(255, 232, 214, 0.5), transparent 50%), #f3eef2', swatch: 'linear-gradient(135deg, #ffd6e6, #dce3ff)' }
+  ];
+  function getBgTheme() { return localStorage.getItem(CFG_BG_KEY) || 'gray'; }
+  function applyBgTheme(id) {
+    const root = document.documentElement;
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (dark && id !== 'glass') {
+      root.style.removeProperty('--bg');
+      root.style.removeProperty('--bg-grad');
+      return;
+    }
+    if (id && id.startsWith('#')) {
+      root.style.setProperty('--bg', id);
+      root.style.setProperty('--bg-grad', id);
+      return;
+    }
+    const found = BG_THEMES.find(b => b.id === id) || BG_THEMES[0];
+    root.style.setProperty('--bg', found.id === 'glass' ? '#f3eef2' : found.value);
+    root.style.setProperty('--bg-grad', found.value);
+  }
+  function setBgTheme(id) {
+    localStorage.setItem(CFG_BG_KEY, id);
+    applyBgTheme(id);
+  }
+  applyBgTheme(getBgTheme());
 
   function getFontSize() {
     const v = Number(localStorage.getItem(CFG_FONT_SIZE_KEY));
@@ -1883,6 +1916,37 @@
       cpWrap.appendChild(cpInp);
       swWrap.appendChild(cpWrap);
       card4.appendChild(swWrap);
+
+      const bgTitle = document.createElement('div');
+      bgTitle.className = 'panel-title';
+      bgTitle.style.marginTop = '16px';
+      bgTitle.textContent = '배경 스타일';
+      card4.appendChild(bgTitle);
+
+      const bgWrap = document.createElement('div');
+      bgWrap.className = 'swatch-row';
+      const curBg = getBgTheme();
+      BG_THEMES.forEach(b => {
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'swatch-btn' + (curBg === b.id ? ' active' : '');
+        sb.style.background = b.swatch;
+        sb.style.borderColor = curBg === b.id ? 'var(--text)' : 'rgba(0,0,0,0.12)';
+        sb.title = b.name;
+        sb.addEventListener('click', () => { setBgTheme(b.id); render(); });
+        bgWrap.appendChild(sb);
+      });
+      const bgCpWrap = document.createElement('label');
+      bgCpWrap.className = 'color-picker-wrap' + (curBg.startsWith('#') ? ' active' : '');
+      bgCpWrap.title = '배경색 직접 고르기';
+      const bgCpInp = document.createElement('input');
+      bgCpInp.type = 'color';
+      bgCpInp.value = curBg.startsWith('#') ? curBg : '#ecebec';
+      bgCpInp.addEventListener('input', (e) => setBgTheme(e.target.value));
+      bgCpInp.addEventListener('change', (e) => { setBgTheme(e.target.value); render(); });
+      bgCpWrap.appendChild(bgCpInp);
+      bgWrap.appendChild(bgCpWrap);
+      card4.appendChild(bgWrap);
       main.appendChild(card4);
 
       const card5 = document.createElement('div');
