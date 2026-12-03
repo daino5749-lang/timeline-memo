@@ -2609,18 +2609,27 @@
       });
       testRow.appendChild(quickRangeRow);
 
+      const yDt = parseDate(todayStr());
+      yDt.setDate(yDt.getDate() - 1);
+      const yStr = todayStr(yDt);
+      const pendingDates = allMemos
+        .filter(m => m.date && m.date <= yStr && !PROTECTED_DATES.has(m.date) && (!m.photos || !m.photos.length) && isCountableMemo(m.text))
+        .map(m => m.date)
+        .sort();
+      const defaultStartStr = pendingDates.length ? pendingDates[0] : yStr;
+
       const rangeWrap = document.createElement('div');
       rangeWrap.style.cssText = 'display:flex;align-items:center;gap:6px;width:100%;margin-top:4px;';
       const rStart = document.createElement('input');
       rStart.type = 'date';
-      rStart.value = localStorage.getItem('cfg_sum_start') || SUMMARY_START_DATE;
+      rStart.value = defaultStartStr;
       rStart.style.cssText = 'flex:1;min-width:0;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px;font-family:inherit;';
       const tilde = document.createElement('span');
       tilde.textContent = '~';
       tilde.style.cssText = 'color:var(--text-sub);font-size:13px;';
       const rEnd = document.createElement('input');
       rEnd.type = 'date';
-      rEnd.value = localStorage.getItem('cfg_sum_end') || todayStr();
+      rEnd.value = yStr;
       rEnd.style.cssText = 'flex:1;min-width:0;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px;font-family:inherit;';
       rStart.addEventListener('change', () => localStorage.setItem('cfg_sum_start', rStart.value));
       rEnd.addEventListener('change', () => localStorage.setItem('cfg_sum_end', rEnd.value));
