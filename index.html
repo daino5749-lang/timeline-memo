@@ -2546,73 +2546,115 @@
         em.textContent = '아직 마감된 숫자 기록이 없어요. 기간을 선택하거나 Σ 버튼을 누르면 이곳에 정리돼요.';
         listCard.appendChild(em);
       } else {
+        const byMonth = new Map();
         sums.forEach(s => {
-          const wrapRow = document.createElement('div');
-          wrapRow.style.cssText = 'padding:10px 0;border-bottom:1px solid var(--border);';
-          const row = document.createElement('div');
-          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;';
-          const dt = parseDate(s.date);
-          const w = ['일','월','화','수','목','금','토'][dt.getDay()];
-          const fmtSum = Number.isInteger(s.sum) ? s.sum.toLocaleString('ko-KR') : Number(s.sum.toFixed(4)).toLocaleString('ko-KR');
-          const entryList = Array.isArray(s.entries) && s.entries.length
-            ? s.entries
-            : (s.nums || []).map(n => ({ time: '', val: n }));
+          const ym = s.date.slice(0, 7);
+          if (!byMonth.has(ym)) byMonth.set(ym, []);
+          byMonth.get(ym).push(s);
+        });
+        const curYm = todayStr().slice(0, 7);
+        Array.from(byMonth.entries()).forEach(([ym, monthSums], mIdx) => {
+          const [yy, mm] = ym.split('-').map(Number);
+          const monthTotal = monthSums.reduce((acc, x) => acc + (Number(x.sum) || 0), 0);
+          const fmtMonthTotal = Number.isInteger(monthTotal) ? monthTotal.toLocaleString('ko-KR') : Number(monthTotal.toFixed(4)).toLocaleString('ko-KR');
 
-          const left = document.createElement('div');
-          left.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;';
-          left.innerHTML = `
-            <span style="font-size:14px;font-weight:700;color:var(--text);">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w})</span>
-            <span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:14px;font-weight:800;">합계 ${fmtSum}</span>
-            <span class="sum-chevron" style="font-size:11.5px;color:var(--text-sub);">상세 ▾</span>
+          const mBox = document.createElement('div');
+          mBox.style.cssText = 'margin-top:8px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface);';
+
+          const mHead = document.createElement('div');
+          mHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:11px 12px;cursor:pointer;background:var(--surface-soft);';
+          const isOpenDefault = ym === curYm || mIdx === 0;
+          mHead.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:14px;font-weight:800;color:var(--text);">${yy}년 ${mm}월</span>
+              <span style="display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;">월 합계 ${fmtMonthTotal}</span>
+              <span style="font-size:12px;color:var(--text-sub);">${monthSums.length}일</span>
+            </div>
+            <span class="month-chev" style="font-size:12px;color:var(--text-sub);">${isOpenDefault ? '접기 ▴' : '펼치기 ▾'}</span>
           `;
 
-          const btns = document.createElement('div');
-          btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
-          const resBtn = document.createElement('button');
-          resBtn.type = 'button';
-          resBtn.className = 'act-btn';
-          resBtn.textContent = '복구';
-          resBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const cnt = restoreDateNumbers(s.date);
-            render();
-            showToast(cnt ? `숫자 ${cnt}건을 타임라인으로 복구했어요` : '합계 기록을 비웠어요');
-          });
-          const del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'act-btn danger';
-          del.textContent = '삭제';
-          del.addEventListener('click', (e) => {
-            e.stopPropagation();
-            localStorage.removeItem(SUMMARY_PREFIX + s.date);
-            render();
-          });
-          btns.appendChild(resBtn);
-          btns.appendChild(del);
-          row.appendChild(left);
-          row.appendChild(btns);
-          wrapRow.appendChild(row);
+          const mBody = document.createElement('div');
+          mBody.style.cssText = `display:${isOpenDefault ? 'block' : 'none'};padding:2px 12px;`;
 
-          const detailBox = document.createElement('div');
-          detailBox.style.cssText = 'display:none;margin-top:8px;padding-top:6px;line-height:1.7;';
-          detailBox.innerHTML = entryList.length
-            ? entryList.map(e => {
-                const fv = Number(e.val).toLocaleString('ko-KR');
-                return e.time
-                  ? `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;">${e.time} · <b>${fv}</b></span>`
-                  : `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;"><b>${fv}</b></span>`;
-              }).join('')
-            : '-';
-          wrapRow.appendChild(detailBox);
+          monthSums.forEach((s, idx) => {
+            const wrapRow = document.createElement('div');
+            wrapRow.style.cssText = `padding:10px 0;${idx < monthSums.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}`;
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;';
+            const dt = parseDate(s.date);
+            const w = ['일','월','화','수','목','금','토'][dt.getDay()];
+            const fmtSum = Number.isInteger(s.sum) ? s.sum.toLocaleString('ko-KR') : Number(s.sum.toFixed(4)).toLocaleString('ko-KR');
+            const entryList = Array.isArray(s.entries) && s.entries.length
+              ? s.entries
+              : (s.nums || []).map(n => ({ time: '', val: n }));
 
-          row.addEventListener('click', () => {
-            const open = detailBox.style.display === 'block';
-            detailBox.style.display = open ? 'none' : 'block';
-            const chev = left.querySelector('.sum-chevron');
-            if (chev) chev.textContent = open ? '상세 ▾' : '접기 ▴';
+            const left = document.createElement('div');
+            left.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;';
+            left.innerHTML = `
+              <span style="font-size:13.5px;font-weight:700;color:var(--text);">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w})</span>
+              <span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:13.5px;font-weight:800;">합계 ${fmtSum}</span>
+              <span class="sum-chevron" style="font-size:11.5px;color:var(--text-sub);">상세 ▾</span>
+            `;
+
+            const btns = document.createElement('div');
+            btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
+            const resBtn = document.createElement('button');
+            resBtn.type = 'button';
+            resBtn.className = 'act-btn';
+            resBtn.textContent = '복구';
+            resBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const cnt = restoreDateNumbers(s.date);
+              render();
+              showToast(cnt ? `숫자 ${cnt}건을 타임라인으로 복구했어요` : '합계 기록을 비웠어요');
+            });
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'act-btn danger';
+            del.textContent = '삭제';
+            del.addEventListener('click', (e) => {
+              e.stopPropagation();
+              localStorage.removeItem(SUMMARY_PREFIX + s.date);
+              render();
+            });
+            btns.appendChild(resBtn);
+            btns.appendChild(del);
+            row.appendChild(left);
+            row.appendChild(btns);
+            wrapRow.appendChild(row);
+
+            const detailBox = document.createElement('div');
+            detailBox.style.cssText = 'display:none;margin-top:8px;padding-top:6px;line-height:1.7;';
+            detailBox.innerHTML = entryList.length
+              ? entryList.map(e => {
+                  const fv = Number(e.val).toLocaleString('ko-KR');
+                  return e.time
+                    ? `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;">${e.time} · <b>${fv}</b></span>`
+                    : `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;"><b>${fv}</b></span>`;
+                }).join('')
+              : '-';
+            wrapRow.appendChild(detailBox);
+
+            row.addEventListener('click', () => {
+              const open = detailBox.style.display === 'block';
+              detailBox.style.display = open ? 'none' : 'block';
+              const chev = left.querySelector('.sum-chevron');
+              if (chev) chev.textContent = open ? '상세 ▾' : '접기 ▴';
+            });
+
+            mBody.appendChild(wrapRow);
           });
 
-          listCard.appendChild(wrapRow);
+          mHead.addEventListener('click', () => {
+            const open = mBody.style.display === 'block';
+            mBody.style.display = open ? 'none' : 'block';
+            const chev = mHead.querySelector('.month-chev');
+            if (chev) chev.textContent = open ? '펼치기 ▾' : '접기 ▴';
+          });
+
+          mBox.appendChild(mHead);
+          mBox.appendChild(mBody);
+          listCard.appendChild(mBox);
         });
       }
       main.appendChild(listCard);
