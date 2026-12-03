@@ -1703,16 +1703,26 @@
     localStorage.removeItem(SUMMARY_PREFIX + s.date);
   }
   function rollupPastNumbers() {
-    PROTECTED_DATES.forEach(d => {
-      if (localStorage.getItem(SUMMARY_PREFIX + d)) restoreDateNumbers(d);
-    });
-    loadTrash().forEach(t => {
-      if (t.date && PROTECTED_DATES.has(t.date)) {
-        restoreFromTrash(t.id);
-      } else if (t.date && localStorage.getItem(SUMMARY_PREFIX + t.date) && isCountableMemo(t.text)) {
-        localStorage.removeItem(TRASH_PREFIX + t.id);
-      }
-    });
+    try {
+      PROTECTED_DATES.forEach(d => {
+        if (localStorage.getItem(SUMMARY_PREFIX + d)) restoreDateNumbers(d);
+      });
+      loadTrash().forEach(t => {
+        if (t.date && PROTECTED_DATES.has(t.date)) {
+          const raw = localStorage.getItem(TRASH_PREFIX + t.id);
+          if (raw) {
+            try {
+              const obj = JSON.parse(raw);
+              delete obj.deletedAt;
+              localStorage.setItem(MEMO_PREFIX + t.id, JSON.stringify(obj));
+            } catch {}
+            localStorage.removeItem(TRASH_PREFIX + t.id);
+          }
+        } else if (t.date && localStorage.getItem(SUMMARY_PREFIX + t.date) && isCountableMemo(t.text)) {
+          localStorage.removeItem(TRASH_PREFIX + t.id);
+        }
+      });
+    } catch (e) { console.error(e); }
     const today = todayStr();
     const dates = new Set();
     loadMemos().forEach(m => {
