@@ -1180,6 +1180,7 @@
 <script>
 (function() {
   const MEMO_PREFIX = 'memo_';
+  const TRASH_PREFIX = 'trash_';
   const CFG_QUICK_KEY = 'cfg_quick_btns';
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
   const CFG_THEME_KEY = 'cfg_theme';
@@ -1488,15 +1489,45 @@
     render();
   }
 
+  function loadTrash() {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(TRASH_PREFIX)) {
+        try {
+          const v = JSON.parse(localStorage.getItem(k));
+          if (v && v.id) out.push(v);
+        } catch {}
+      }
+    }
+    return out.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  }
+
+  function restoreTrash(id) {
+    const raw = localStorage.getItem(TRASH_PREFIX + id);
+    if (!raw) return;
+    try {
+      const obj = JSON.parse(raw);
+      delete obj.deletedAt;
+      localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(obj));
+    } catch {}
+    localStorage.removeItem(TRASH_PREFIX + id);
+    render();
+    showToast('메모를 복구했어요');
+  }
+
   function deleteMemo(id, withToast = false) {
     const raw = localStorage.getItem(MEMO_PREFIX + id);
     let backup = null;
     if (raw) { try { backup = JSON.parse(raw); } catch {} }
+    if (backup) {
+      localStorage.setItem(TRASH_PREFIX + id, JSON.stringify({ ...backup, deletedAt: Date.now() }));
+    }
     localStorage.removeItem(MEMO_PREFIX + id);
     confirmDeleteId = null;
     activeMemoId = null;
     render();
-    if (withToast && backup) showToast('메모를 삭제했어요', backup);
+    if (withToast && backup) showToast('휴지통으로 보냈어요', backup);
   }
 
   function importMemosFromText(content) {
@@ -2233,6 +2264,79 @@
       }
       card5.appendChild(fRow);
       main.appendChild(card5);
+
+      const trashItems = loadTrash();
+      const card6 = document.createElement('div');
+      card6.className = 'panel-card';
+      const tHead = document.createElement('div');
+      tHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
+      const tTitle = document.createElement('div');
+      tTitle.className = 'panel-title';
+      tTitle.style.marginBottom = '0';
+      tTitle.textContent = `🗑️ 휴지통 (${trashItems.length})`;
+      tHead.appendChild(tTitle);
+      if (trashItems.length) {
+        const clearAllBtn = document.createElement('button');
+        clearAllBtn.type = 'button';
+        clearAllBtn.className = 'btn-ghost';
+        clearAllBtn.style.cssText = 'font-size:12px;padding:4px 10px;color:var(--danger);';
+        clearAllBtn.textContent = '전체 비우기';
+        clearAllBtn.addEventListener('click', () => {
+          trashItems.forEach(t => localStorage.removeItem(TRASH_PREFIX + t.id));
+          render();
+          showToast('휴지통을 비웠어요');
+        });
+        tHead.appendChild(clearAllBtn);
+      }
+      card6.appendChild(tHead);
+
+      if (!trashItems.length) {
+        const emptyT = document.createElement('div');
+        emptyT.style.cssText = 'font-size:13px;color:var(--text-muted);padding:4px 0;';
+        emptyT.textContent = '삭제된 메모가 없어요.';
+        card6.appendChild(emptyT);
+      } else {
+        trashItems.forEach(t => {
+          const itemRow = document.createElement('div');
+          itemRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);';
+          const info = document.createElement('div');
+          info.style.cssText = 'min-width:0;flex:1;';
+          const meta = document.createElement('div');
+          meta.style.cssText = 'font-size:11.5px;color:var(--text-muted);';
+          const pCnt = (t.photos && t.photos.length) ? ` · 사진 ${t.photos.length}장` : '';
+          meta.textContent = `${t.date} ${t.time}${pCnt}`;
+          const txt = document.createElement('div');
+          txt.style.cssText = 'font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+          txt.textContent = t.text || '(사진 메모)';
+          info.appendChild(meta);
+          info.appendChild(txt);
+
+          const btns = document.createElement('div');
+          btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+          const resB = document.createElement('button');
+          resB.type = 'button';
+          resB.className = 'btn-ghost';
+          resB.style.cssText = 'font-size:12px;padding:5px 10px;color:var(--accent-text);';
+          resB.textContent = '복구';
+          resB.addEventListener('click', () => restoreTrash(t.id));
+          const delB = document.createElement('button');
+          delB.type = 'button';
+          delB.className = 'btn-ghost';
+          delB.style.cssText = 'font-size:12px;padding:5px 8px;color:var(--danger);';
+          delB.textContent = '삭제';
+          delB.addEventListener('click', () => {
+            localStorage.removeItem(TRASH_PREFIX + t.id);
+            render();
+          });
+          btns.appendChild(resB);
+          btns.appendChild(delB);
+
+          itemRow.appendChild(info);
+          itemRow.appendChild(btns);
+          card6.appendChild(itemRow);
+        });
+      }
+      main.appendChild(card6);
     }
   }
 
@@ -2643,6 +2747,7 @@
   document.getElementById('toastUndoBtn').addEventListener('click', () => {
     if (!lastDeletedMemo) return;
     localStorage.setItem(MEMO_PREFIX + lastDeletedMemo.id, JSON.stringify(lastDeletedMemo));
+    localStorage.removeItem(TRASH_PREFIX + lastDeletedMemo.id);
     lastDeletedMemo = null;
     document.getElementById('toastBar').classList.remove('open');
     render();
