@@ -2424,20 +2424,44 @@
         showToast(`${selDt.getMonth() + 1}월 ${selDt.getDate()}일 숫자 ${res.count}건을 합계 기록으로 넘겼어요`);
       });
       testRow.appendChild(testBtn);
+      const rangeWrap = document.createElement('div');
+      rangeWrap.style.cssText = 'display:flex;align-items:center;gap:6px;width:100%;margin-top:4px;';
+      const rStart = document.createElement('input');
+      rStart.type = 'date';
+      rStart.value = localStorage.getItem('cfg_sum_start') || SUMMARY_START_DATE;
+      rStart.style.cssText = 'flex:1;min-width:0;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px;font-family:inherit;';
+      const tilde = document.createElement('span');
+      tilde.textContent = '~';
+      tilde.style.cssText = 'color:var(--text-sub);font-size:13px;';
+      const rEnd = document.createElement('input');
+      rEnd.type = 'date';
+      rEnd.value = localStorage.getItem('cfg_sum_end') || todayStr();
+      rEnd.style.cssText = 'flex:1;min-width:0;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px;font-family:inherit;';
+      rStart.addEventListener('change', () => localStorage.setItem('cfg_sum_start', rStart.value));
+      rEnd.addEventListener('change', () => localStorage.setItem('cfg_sum_end', rEnd.value));
+      rangeWrap.appendChild(rStart);
+      rangeWrap.appendChild(tilde);
+      rangeWrap.appendChild(rEnd);
+      testRow.appendChild(rangeWrap);
+
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
       allBtn.className = 'btn-ghost';
       allBtn.style.cssText = 'font-size:12.5px;padding:8px 12px;width:100%;border:1px solid var(--border);border-radius:10px;';
-      allBtn.textContent = '12월 3일 이후 전체 한 번에 정리';
+      allBtn.textContent = '지정한 기간 숫자 한 번에 정리';
       allBtn.addEventListener('click', () => {
+        const sDate = rStart.value || SUMMARY_START_DATE;
+        const eDate = rEnd.value || todayStr();
+        const lo = sDate <= eDate ? sDate : eDate;
+        const hi = sDate <= eDate ? eDate : sDate;
         const dates = new Set();
         loadMemos().forEach(m => {
-          if (m.date && m.date >= SUMMARY_START_DATE && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
+          if (m.date && m.date >= lo && m.date <= hi && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
             dates.add(m.date);
           }
         });
         if (!dates.size) {
-          showToast('정리할 숫자 메모가 없어요');
+          showToast('선택한 기간에 정리할 숫자 메모가 없어요');
           return;
         }
         let totalCnt = 0;
@@ -2446,7 +2470,7 @@
           if (r && r.count) totalCnt += r.count;
         });
         render();
-        showToast(`${dates.size}개 날짜의 숫자 ${totalCnt}건을 한 번에 정리했어요`);
+        showToast(`${lo} ~ ${hi} 숫자 ${totalCnt}건을 한 번에 정리했어요`);
       });
       testRow.appendChild(allBtn);
       topCard.appendChild(testRow);
