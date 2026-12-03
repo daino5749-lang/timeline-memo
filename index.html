@@ -2078,7 +2078,8 @@
         }
 
         let lpTimer = null, lpTriggered = false, startY = 0;
-        card.addEventListener('touchstart', (e) => {
+        row.addEventListener('touchstart', (e) => {
+          if (e.target && e.target.closest && e.target.closest('.time-pill')) return;
           startY = e.touches[0].clientY;
           lpTriggered = false;
           if (calcMode) {
@@ -2097,7 +2098,7 @@
             render();
           }, 380);
         }, { passive: true });
-        card.addEventListener('touchmove', (e) => {
+        row.addEventListener('touchmove', (e) => {
           if (lpTimer && Math.abs(e.touches[0].clientY - startY) > 10) {
             clearTimeout(lpTimer);
             lpTimer = null;
@@ -2105,14 +2106,17 @@
           if (!isDragSelecting) return;
           e.preventDefault();
           const t = e.touches[0];
-          const hit = document.elementFromPoint(t.clientX, t.clientY);
-          const wrapEl = hit && hit.closest ? hit.closest('.swipe-wrap[data-calc-idx]') : null;
-          if (wrapEl) {
-            const targetIdx = Number(wrapEl.getAttribute('data-calc-idx'));
-            if (!Number.isNaN(targetIdx)) applyDragRange(dragStartIdx, targetIdx);
+          const wraps = document.querySelectorAll('.swipe-wrap[data-calc-idx]');
+          for (const w of wraps) {
+            const r = w.getBoundingClientRect();
+            if (t.clientY >= r.top && t.clientY <= r.bottom) {
+              const targetIdx = Number(w.getAttribute('data-calc-idx'));
+              if (!Number.isNaN(targetIdx)) applyDragRange(dragStartIdx, targetIdx);
+              break;
+            }
           }
         }, { passive: false });
-        card.addEventListener('touchend', () => {
+        row.addEventListener('touchend', () => {
           if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
           if (isDragSelecting) {
             isDragSelecting = false;
@@ -2121,7 +2125,7 @@
           }
         }, { passive: true });
 
-        card.addEventListener('click', () => {
+        row.addEventListener('click', (e) => {
           if (lpTriggered) { lpTriggered = false; return; }
           if (calcMode) {
             const cur = calcSelected.get(m.id);
@@ -2131,9 +2135,11 @@
             render();
             return;
           }
-          activeMemoId = activeMemoId === m.id ? null : m.id;
-          confirmDeleteId = null;
-          render();
+          if (e.target && e.target.closest && e.target.closest('.bubble-card')) {
+            activeMemoId = activeMemoId === m.id ? null : m.id;
+            confirmDeleteId = null;
+            render();
+          }
         });
       }
 
