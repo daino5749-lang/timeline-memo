@@ -206,6 +206,29 @@
     border-color: var(--text);
     transform: scale(1.08);
   }
+  .color-picker-wrap {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: conic-gradient(#ff8aa8, #ffd27d, #a8e6a3, #8fd3f4, #c5a3ff, #ff8aa8);
+    border: 2.5px solid transparent;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .color-picker-wrap.active {
+    border-color: var(--text);
+    transform: scale(1.08);
+  }
+  .color-picker-wrap input[type="color"] {
+    position: absolute;
+    inset: -8px;
+    width: 50px;
+    height: 50px;
+    opacity: 0;
+    cursor: pointer;
+  }
   .cal-nav {
     display: flex;
     align-items: center;
@@ -951,9 +974,31 @@
     { id: 'mono', name: '모노', color: '#4c4852' }
   ];
 
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    if (h.length !== 6) return [239, 156, 184];
+    return [parseInt(h.slice(0,2), 16), parseInt(h.slice(2,4), 16), parseInt(h.slice(4,6), 16)];
+  }
+  function mixRgb(rgb, target, ratio) {
+    return rgb.map((c, i) => Math.round(c * (1 - ratio) + target[i] * ratio));
+  }
   function applyTheme(id) {
-    if (!id || id === 'pink') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', id);
+    const root = document.documentElement;
+    ['--accent', '--accent-deep', '--accent-soft', '--accent-text'].forEach(p => root.style.removeProperty(p));
+    if (id && id.startsWith('#')) {
+      root.removeAttribute('data-theme');
+      const rgb = hexToRgb(id);
+      const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const deep = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], 0.18);
+      const text = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], dark ? 0.35 : 0.32);
+      root.style.setProperty('--accent', id);
+      root.style.setProperty('--accent-deep', `rgb(${deep.join(',')})`);
+      root.style.setProperty('--accent-soft', `rgba(${rgb.join(',')}, ${dark ? 0.18 : 0.16})`);
+      root.style.setProperty('--accent-text', `rgb(${text.join(',')})`);
+      return;
+    }
+    if (!id || id === 'pink') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', id);
   }
   function getTheme() {
     return localStorage.getItem(CFG_THEME_KEY) || 'pink';
@@ -1727,6 +1772,21 @@
         });
         swWrap.appendChild(sb);
       });
+      const cpWrap = document.createElement('label');
+      cpWrap.className = 'color-picker-wrap' + (curTheme.startsWith('#') ? ' active' : '');
+      cpWrap.title = '색상표에서 직접 고르기';
+      const cpInp = document.createElement('input');
+      cpInp.type = 'color';
+      cpInp.value = curTheme.startsWith('#') ? curTheme : '#ef9cb8';
+      cpInp.addEventListener('input', (e) => {
+        setTheme(e.target.value);
+      });
+      cpInp.addEventListener('change', (e) => {
+        setTheme(e.target.value);
+        render();
+      });
+      cpWrap.appendChild(cpInp);
+      swWrap.appendChild(cpWrap);
       card4.appendChild(swWrap);
       main.appendChild(card4);
     }
