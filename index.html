@@ -2321,6 +2321,11 @@
             if (k.startsWith('numsum_') && typeof v === 'string') localStorage.setItem(k, v);
           });
         }
+        if (!Array.isArray(parsed) && parsed.trash && typeof parsed.trash === 'object') {
+          Object.entries(parsed.trash).forEach(([k, v]) => {
+            if (k.startsWith('trash_') && typeof v === 'string') localStorage.setItem(k, v);
+          });
+        }
         if (!Array.isArray(parsed) && typeof parsed.emoTrash === 'string') {
           localStorage.setItem('emo_trash_list', parsed.emoTrash);
         }
@@ -4053,17 +4058,20 @@
 
     const settingsSnap = {};
     const numsumSnap = {};
+    const trashSnap = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k) continue;
       if (k.startsWith('cfg_')) settingsSnap[k] = localStorage.getItem(k);
       else if (k.startsWith('numsum_')) numsumSnap[k] = localStorage.getItem(k);
+      else if (k.startsWith('trash_')) trashSnap[k] = localStorage.getItem(k);
     }
     const fullBackup = {
       version: 2,
       memos: allMemos,
       settings: settingsSnap,
       numsum: numsumSnap,
+      trash: trashSnap,
       emoTrash: localStorage.getItem('emo_trash_list') || '[]'
     };
     const jsonBlob = new Blob([JSON.stringify(fullBackup)], { type: 'application/json;charset=utf-8' });
