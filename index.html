@@ -1530,15 +1530,21 @@
     const numItems = dayItems.filter(m => isPureNumberMemo(m.text));
     if (!dayItems.length) return null;
     if (numItems.length) {
-      const nums = numItems.map(m => Number(String(m.text).replace(/,/g, '').trim())).filter(n => Number.isFinite(n));
+      const newEntries = numItems.map(m => ({
+        time: m.time || '',
+        val: Number(String(m.text).replace(/,/g, '').trim())
+      })).filter(e => Number.isFinite(e.val));
       let existing = null;
       try { existing = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate)); } catch {}
-      const prevNums = existing && Array.isArray(existing.nums) ? existing.nums : [];
-      const mergedNums = prevNums.concat(nums);
-      const mergedSum = mergedNums.reduce((a, b) => a + b, 0);
+      const prevEntries = existing && Array.isArray(existing.entries)
+        ? existing.entries
+        : (existing && Array.isArray(existing.nums) ? existing.nums.map(n => ({ time: '', val: n })) : []);
+      const mergedEntries = prevEntries.concat(newEntries).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const mergedSum = mergedEntries.reduce((a, b) => a + b.val, 0);
       localStorage.setItem(SUMMARY_PREFIX + targetDate, JSON.stringify({
         date: targetDate,
-        nums: mergedNums,
+        entries: mergedEntries,
+        nums: mergedEntries.map(e => e.val),
         sum: mergedSum,
         updatedAt: new Date().toISOString()
       }));
@@ -2439,10 +2445,20 @@
           const left = document.createElement('div');
           left.style.flex = '1';
           const fmtSum = Number.isInteger(s.sum) ? s.sum.toLocaleString('ko-KR') : Number(s.sum.toFixed(4)).toLocaleString('ko-KR');
-          const numsStr = (s.nums || []).map(n => n.toLocaleString('ko-KR')).join(', ');
+          const entryList = Array.isArray(s.entries) && s.entries.length
+            ? s.entries
+            : (s.nums || []).map(n => ({ time: '', val: n }));
+          const detailHtml = entryList.length
+            ? entryList.map(e => {
+                const fv = Number(e.val).toLocaleString('ko-KR');
+                return e.time
+                  ? `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 7px;border-radius:999px;background:var(--surface-soft);font-size:12px;">${e.time} · <b>${fv}</b></span>`
+                  : `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 7px;border-radius:999px;background:var(--surface-soft);font-size:12px;"><b>${fv}</b></span>`;
+              }).join('')
+            : '-';
           left.innerHTML = `
             <div style="font-size:14px;font-weight:700;color:var(--text);">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w}) · <span style="color:var(--accent-strong);">합계 ${fmtSum}</span></div>
-            <div style="font-size:12.5px;color:var(--text-sub);margin-top:3px;">숫자: ${numsStr || '-'}</div>
+            <div style="margin-top:5px;line-height:1.6;">${detailHtml}</div>
           `;
           const btns = document.createElement('div');
           btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
@@ -3021,7 +3037,12 @@
 
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
   document.getElementById('fabSummaryBtn').addEventListener('click', () => {
+    const res = rollupDateNumbers(selectedDate);
     switchTab('summary');
+    if (res && res.count) {
+      const dt = parseDate(selectedDate);
+      showToast(`${dt.getMonth() + 1}월 ${dt.getDate()}일 숫자 ${res.count}건을 보관함에 넣었어요`);
+    }
   });
   document.getElementById('composerSheet').addEventListener('click', (e) => {
     if (e.target.id === 'composerSheet') closeComposer();
