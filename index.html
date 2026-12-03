@@ -2424,6 +2424,31 @@
         showToast(`${selDt.getMonth() + 1}월 ${selDt.getDate()}일 숫자 ${res.count}건을 합계 기록으로 넘겼어요`);
       });
       testRow.appendChild(testBtn);
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'btn-ghost';
+      allBtn.style.cssText = 'font-size:12.5px;padding:8px 12px;width:100%;border:1px solid var(--border);border-radius:10px;';
+      allBtn.textContent = '12월 3일 이후 전체 한 번에 정리';
+      allBtn.addEventListener('click', () => {
+        const dates = new Set();
+        loadMemos().forEach(m => {
+          if (m.date && m.date >= SUMMARY_START_DATE && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
+            dates.add(m.date);
+          }
+        });
+        if (!dates.size) {
+          showToast('정리할 숫자 메모가 없어요');
+          return;
+        }
+        let totalCnt = 0;
+        dates.forEach(d => {
+          const r = rollupDateNumbers(d);
+          if (r && r.count) totalCnt += r.count;
+        });
+        render();
+        showToast(`${dates.size}개 날짜의 숫자 ${totalCnt}건을 한 번에 정리했어요`);
+      });
+      testRow.appendChild(allBtn);
       topCard.appendChild(testRow);
       main.appendChild(topCard);
 
