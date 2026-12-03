@@ -2709,7 +2709,8 @@
     syncSendReady();
     document.getElementById('composerSheet').classList.add('open');
     updateComposerViewport();
-    setTimeout(() => { inp.focus(); updateComposerViewport(); }, 40);
+    inp.focus();
+    setTimeout(updateComposerViewport, 120);
   }
   function closeComposer() {
     const sheet = document.getElementById('composerSheet');
