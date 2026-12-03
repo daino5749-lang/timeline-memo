@@ -1505,7 +1505,7 @@
     });
     const formatted = Number.isInteger(total) ? total.toLocaleString('ko-KR') : Number(total.toFixed(4)).toLocaleString('ko-KR');
     document.getElementById('calcSumText').textContent = `합계 ${formatted}`;
-    document.getElementById('calcCountText').textContent = count ? `선택 ${count}건 · 탭하면 +/- 전환` : '꾹 누른 채 위아래로 긁어 선택';
+    document.getElementById('calcCountText').textContent = count ? `선택 ${count}건 · 탭 해제 / 더블탭 +/-` : '꾹 누른 채 긁기 · 탭 선택';
   }
   function applyDragRange(startIdx, endIdx) {
     const lo = Math.min(startIdx, endIdx);
@@ -2167,14 +2167,27 @@
           }
         }, { passive: true });
 
+        let tapTimer = null, lastTapTime = 0;
         row.addEventListener('click', (e) => {
           if (lpTriggered || didDrag) { lpTriggered = false; didDrag = false; return; }
           if (calcMode) {
-            const cur = calcSelected.get(m.id);
-            if (!cur) calcSelected.set(m.id, 1);
-            else if (cur === 1) calcSelected.set(m.id, -1);
-            else calcSelected.delete(m.id);
-            render();
+            const now = Date.now();
+            if (now - lastTapTime < 260) {
+              if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+              lastTapTime = 0;
+              const cur = calcSelected.get(m.id);
+              calcSelected.set(m.id, cur === 1 ? -1 : 1);
+              render();
+              return;
+            }
+            lastTapTime = now;
+            tapTimer = setTimeout(() => {
+              tapTimer = null;
+              const cur = calcSelected.get(m.id);
+              if (cur) calcSelected.delete(m.id);
+              else calcSelected.set(m.id, 1);
+              render();
+            }, 240);
             return;
           }
           if (e.target && e.target.closest && e.target.closest('.bubble-card')) {
