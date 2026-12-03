@@ -61,8 +61,7 @@
     --accent-soft: #eceaed;
     --accent-text: #2a272e;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
+  :root[data-dark="1"] {
       --bg: #141216;
       --bg-grad: #141216;
       --header-bg: rgba(30, 26, 35, 0.65);
@@ -79,37 +78,36 @@
       --accent-text: #f5b3cb;
       --danger: #f0718a;
       --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    }
-    :root[data-theme="yellow"] {
+  }
+  :root[data-dark="1"][data-theme="yellow"] {
       --accent: #e3bc6d;
       --accent-deep: #ecc981;
       --accent-soft: rgba(227, 188, 109, 0.18);
       --accent-text: #f2d593;
-    }
-    :root[data-theme="purple"] {
+  }
+  :root[data-dark="1"][data-theme="purple"] {
       --accent: #b799e8;
       --accent-deep: #c9b1f0;
       --accent-soft: rgba(183, 153, 232, 0.18);
       --accent-text: #d7c4f7;
-    }
-    :root[data-theme="blue"] {
+  }
+  :root[data-dark="1"][data-theme="blue"] {
       --accent: #80b8eb;
       --accent-deep: #9ac6f0;
       --accent-soft: rgba(128, 184, 235, 0.18);
       --accent-text: #add3f7;
-    }
-    :root[data-theme="mint"] {
+  }
+  :root[data-dark="1"][data-theme="mint"] {
       --accent: #7ecdb4;
       --accent-deep: #96d8c3;
       --accent-soft: rgba(126, 205, 180, 0.18);
       --accent-text: #aae5d2;
-    }
-    :root[data-theme="mono"] {
+  }
+  :root[data-dark="1"][data-theme="mono"] {
       --accent: #8f8998;
       --accent-deep: #aba5b5;
       --accent-soft: rgba(143, 137, 152, 0.2);
       --accent-text: #d2cdd9;
-    }
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1382,11 +1380,28 @@
     { id: 'mist', name: '스카이 미스트', value: '#eef4fa', swatch: '#e1eef9' },
     { id: 'glass', name: '리퀴드 글라스', value: 'radial-gradient(circle at 12% 10%, rgba(255, 206, 224, 0.55), transparent 45%), radial-gradient(circle at 88% 22%, rgba(215, 222, 255, 0.45), transparent 45%), radial-gradient(circle at 50% 85%, rgba(255, 232, 214, 0.5), transparent 50%), #f3eef2', swatch: 'linear-gradient(135deg, #ffd6e6, #dce3ff)' }
   ];
+  const CFG_DARK_KEY = 'cfg_dark_mode';
+  function isDarkMode() {
+    const v = localStorage.getItem(CFG_DARK_KEY);
+    if (v === '1') return true;
+    if (v === '0') return false;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function applyDarkMode() {
+    document.documentElement.dataset.dark = isDarkMode() ? '1' : '0';
+  }
+  function setDarkMode(on) {
+    localStorage.setItem(CFG_DARK_KEY, on ? '1' : '0');
+    applyDarkMode();
+    applyBgTheme(getBgTheme());
+  }
+  applyDarkMode();
+
   function getBgTheme() { return localStorage.getItem(CFG_BG_KEY) || 'gray'; }
   function applyBgTheme(id) {
     const root = document.documentElement;
-    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (dark && id !== 'glass') {
+    const dark = isDarkMode();
+    if (dark) {
       root.style.removeProperty('--bg');
       root.style.removeProperty('--bg-grad');
       return;
@@ -3150,6 +3165,17 @@
       });
       bgWrap.appendChild(saveBgColorBtn);
       card4.appendChild(bgWrap);
+
+      const darkLbl = document.createElement('label');
+      darkLbl.className = 'toggle-row';
+      darkLbl.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid var(--border);';
+      darkLbl.innerHTML = '<span>다크 모드<br><small style="color:var(--text-muted)">배경과 카드를 어두운 톤으로 바꿔요</small></span>';
+      const darkChk = document.createElement('input');
+      darkChk.type = 'checkbox';
+      darkChk.checked = isDarkMode();
+      darkChk.addEventListener('change', (e) => setDarkMode(e.target.checked));
+      darkLbl.appendChild(darkChk);
+      card4.appendChild(darkLbl);
       main.appendChild(card4);
 
       const card5 = document.createElement('div');
