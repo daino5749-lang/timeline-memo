@@ -1528,6 +1528,7 @@
   let monthExpanded = false;
   let trashExpanded = false;
   let trashSelectMode = false;
+  let highlightMemoId = null;
   let activeMemoId = null;
   let calcMode = false;
   const calcSelected = new Map();
@@ -2210,6 +2211,7 @@
           e.stopPropagation();
           if (isSearch) {
             selectedDate = m.date;
+            highlightMemoId = m.id;
             switchTab('timeline');
             return;
           }
@@ -2225,6 +2227,12 @@
       const isNum = /^[0-9]+(\.[0-9]+)?$/.test(m.text.trim());
       const calcSign = calcMode ? calcSelected.get(m.id) : null;
       card.className = 'bubble-card' + (isNum && editingId !== m.id ? ' num-only' : '') + (calcSign === 1 ? ' calc-plus' : calcSign === -1 ? ' calc-minus' : '');
+      if (m.id === highlightMemoId) {
+        card.style.fontWeight = '700';
+        card.style.borderColor = 'var(--accent-strong)';
+        card.style.background = 'var(--accent-soft)';
+        card.setAttribute('data-highlighted', '1');
+      }
 
       if (editingId === m.id) {
         const box = document.createElement('div');
@@ -2410,6 +2418,7 @@
           }
           if (isSearch) {
             selectedDate = m.date;
+            highlightMemoId = m.id;
             switchTab('timeline');
             return;
           }
@@ -3342,6 +3351,12 @@
     renderQuickPills();
     updateExport(allMemos);
     renderCalcBar(allMemos);
+    if (highlightMemoId) {
+      setTimeout(() => {
+        const hl = document.querySelector('[data-highlighted="1"]');
+        if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    }
   }
 
   function renderComposerPhotos() {
