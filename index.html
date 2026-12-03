@@ -2417,39 +2417,16 @@
     }
 
     if (currentTab === 'summary') {
-      const selDt = parseDate(selectedDate);
-      const selW = ['일','월','화','수','목','금','토'][selDt.getDay()];
-      const dayNums = allMemos.filter(m => m.date === selectedDate && (!m.photos || !m.photos.length) && isPureNumberMemo(m.text));
-      const daySum = dayNums.reduce((acc, m) => acc + (Number(String(m.text).replace(/,/g, '').trim()) || 0), 0);
-      const fmtDaySum = Number.isInteger(daySum) ? daySum.toLocaleString('ko-KR') : Number(daySum.toFixed(4)).toLocaleString('ko-KR');
-
       const topCard = document.createElement('div');
       topCard.className = 'panel-card';
       topCard.innerHTML = `
         <div class="panel-title">일별 숫자 합계 보관함</div>
         <div style="font-size:12.5px;color:var(--text-sub);line-height:1.5;margin-bottom:10px;">
-          <b>2026년 12월 3일</b> 이후 기록부터 하루가 지나 자정이 넘어가면 숫자 메모와 <b>합계</b> 메모를 타임라인에서 정리해 이곳에 모아 둡니다. (정리된 숫자도 <b>복구</b>나 휴지통으로 되돌릴 수 있어요)
+          <b>2026년 12월 3일</b> 이후 기록부터 하루가 지나 자정이 넘어가면 숫자 메모를 타임라인에서 정리해 이곳에 모아 둡니다. (정리된 숫자도 <b>복구</b>나 휴지통으로 되돌릴 수 있어요)
         </div>
       `;
       const testRow = document.createElement('div');
       testRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
-      const testBtn = document.createElement('button');
-      testBtn.type = 'button';
-      testBtn.className = 'btn-primary';
-      testBtn.style.cssText = 'font-size:13px;padding:9px 14px;width:100%;';
-      testBtn.textContent = dayNums.length
-        ? `${selDt.getMonth() + 1}월 ${selDt.getDate()}일 (${selW}) 숫자 마감하기 (${dayNums.length}건 · 합계 ${fmtDaySum})`
-        : `${selDt.getMonth() + 1}월 ${selDt.getDate()}일 (${selW}) 마감할 숫자 없음`;
-      testBtn.addEventListener('click', () => {
-        const res = rollupDateNumbers(selectedDate);
-        if (!res) {
-          showToast('이 날짜에 정리할 숫자 메모가 없어요');
-          return;
-        }
-        render();
-        showToast(`${selDt.getMonth() + 1}월 ${selDt.getDate()}일 숫자 ${res.count}건을 합계 기록으로 넘겼어요`);
-      });
-      testRow.appendChild(testBtn);
       const quickRangeRow = document.createElement('div');
       quickRangeRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-top:4px;';
       [
@@ -2509,8 +2486,8 @@
 
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
-      allBtn.className = 'btn-ghost';
-      allBtn.style.cssText = 'font-size:12.5px;padding:8px 12px;width:100%;border:1px solid var(--border);border-radius:10px;';
+      allBtn.className = 'btn-primary';
+      allBtn.style.cssText = 'font-size:13px;padding:9px 14px;width:100%;margin-top:2px;';
       allBtn.textContent = '지정한 기간 숫자 한 번에 정리';
       allBtn.addEventListener('click', () => {
         const sDate = rStart.value || SUMMARY_START_DATE;
@@ -2546,7 +2523,7 @@
       if (!sums.length) {
         const em = document.createElement('div');
         em.style.cssText = 'font-size:13px;color:var(--text-sub);padding:10px 0;';
-        em.textContent = '아직 마감된 숫자 기록이 없어요. 위 "숫자 마감하기 (테스트)" 버튼을 눌러 바로 확인해 볼 수 있어요.';
+        em.textContent = '아직 마감된 숫자 기록이 없어요. 기간을 선택하거나 Σ 버튼을 누르면 이곳에 정리돼요.';
         listCard.appendChild(em);
       } else {
         sums.forEach(s => {
