@@ -735,6 +735,24 @@
   }
   .fab-mic:active { transform: scale(0.92); }
   .fab-mic svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .fab-mini-scroll {
+    pointer-events: auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    color: var(--text-sub);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--glass-edge);
+  }
+  .fab-mini-scroll:active { transform: scale(0.9); }
+  .fab-mini-scroll svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .fab-add {
     pointer-events: auto;
     width: 40px;
@@ -1265,6 +1283,12 @@
   <div class="floating-inner" style="align-items:flex-end;">
     <div class="quick-pills" id="quickPills"></div>
     <div class="fab-stack">
+      <button class="fab-mini-scroll" id="fabTopBtn" type="button" aria-label="맨 위로" title="맨 위로">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
+      </button>
+      <button class="fab-mini-scroll" id="fabBottomBtn" type="button" aria-label="맨 아래로" title="맨 아래로">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0l-6-6m6 6l6-6"/></svg>
+      </button>
       <button class="fab-mic" id="fabSummaryBtn" type="button" aria-label="합계 보관함" title="합계 보관함">
         <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
       </button>
@@ -3882,6 +3906,12 @@
   });
 
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
+  document.getElementById('fabTopBtn').addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('fabBottomBtn').addEventListener('click', () => {
+    window.scrollTo({ top: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight), behavior: 'smooth' });
+  });
   document.getElementById('fabSummaryBtn').addEventListener('click', () => {
     switchTab('summary');
   });
