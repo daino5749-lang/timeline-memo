@@ -1538,6 +1538,7 @@
   let dragStartIdx = -1;
   let dragCurrentIds = [];
   const SUMMARY_START_DATE = '2026-12-03';
+  const PROTECTED_DATES = new Set(['2026-10-28', '2026-10-29', '2026-10-30']);
   function isSummaryMemo(text) {
     const t = String(text || '').trim();
     return t === '합계' || /^합계[\s:0-9.,-]/.test(t);
@@ -1580,6 +1581,7 @@
     return list.sort((a, b) => b.date.localeCompare(a.date));
   }
   function rollupDateNumbers(targetDate) {
+    if (PROTECTED_DATES.has(targetDate)) return null;
     const all = loadMemos();
     const numItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && isCountableMemo(m.text));
     const hasSummary = all.some(m => m.date === targetDate && isSummaryMemo(m.text));
@@ -1683,6 +1685,9 @@
     localStorage.removeItem(SUMMARY_PREFIX + s.date);
   }
   function rollupPastNumbers() {
+    PROTECTED_DATES.forEach(d => {
+      if (localStorage.getItem(SUMMARY_PREFIX + d)) restoreDateNumbers(d);
+    });
     const today = todayStr();
     const dates = new Set();
     loadMemos().forEach(m => {
@@ -2620,7 +2625,7 @@
         const hi = sDate <= eDate ? eDate : sDate;
         const dates = new Set();
         loadMemos().forEach(m => {
-          if (m.date && m.date >= lo && m.date <= hi && (!m.photos || !m.photos.length) && isCountableMemo(m.text)) {
+          if (m.date && !PROTECTED_DATES.has(m.date) && m.date >= lo && m.date <= hi && (!m.photos || !m.photos.length) && isCountableMemo(m.text)) {
             dates.add(m.date);
           }
         });
