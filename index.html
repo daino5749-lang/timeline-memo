@@ -1528,6 +1528,7 @@
   let monthExpanded = false;
   let trashExpanded = false;
   let expandedTrashMonths = new Map();
+  let expandedTrashDates = new Map();
   let trashSelectMode = false;
   let highlightMemoId = null;
   const expandedSummaryDates = new Set();
@@ -3514,17 +3515,56 @@
             if (!byDateTrash.has(dKey)) byDateTrash.set(dKey, []);
             byDateTrash.get(dKey).push(t);
           });
-          Array.from(byDateTrash.entries()).forEach(([dKey, dItems]) => {
+          Array.from(byDateTrash.entries()).forEach(([dKey, dItems], dIdx) => {
+            const dWrap = document.createElement('div');
+            dWrap.style.cssText = 'border-top:1px solid var(--border);';
             const dHead = document.createElement('div');
-            dHead.style.cssText = 'font-size:11.5px;font-weight:700;color:var(--accent-text);padding:8px 0 4px;border-top:1px solid var(--border);';
+            dHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;cursor:pointer;';
+            const isDateOpen = expandedTrashDates.has(dKey) ? expandedTrashDates.get(dKey) : (mIdx === 0 && dIdx === 0);
+            const dLeft = document.createElement('div');
+            dLeft.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1;min-width:0;';
+            if (trashSelectMode) {
+              const dChk = document.createElement('input');
+              dChk.type = 'checkbox';
+              dChk.className = 'trash-item-chk';
+              dChk.style.cssText = 'width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;';
+              dChk.addEventListener('click', (e) => e.stopPropagation());
+              dChk.addEventListener('change', () => {
+                dItems.forEach(it => {
+                  if (dChk.checked) selIds.add(it.id);
+                  else selIds.delete(it.id);
+                });
+                dWrap.querySelectorAll('.trash-row-chk').forEach(c => { c.checked = dChk.checked; });
+                const si = document.getElementById('trashSelInfo');
+                if (si) si.textContent = selIds.size ? `${selIds.size}건 선택됨` : '항목을 선택해 주세요';
+              });
+              dLeft.appendChild(dChk);
+            }
+            const dTitle = document.createElement('span');
+            dTitle.style.cssText = 'font-size:12px;font-weight:700;color:var(--accent-text);';
             if (dKey.includes('-')) {
               const dt = parseDate(dKey);
               const dows = ['일','월','화','수','목','금','토'];
-              dHead.textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${dows[dt.getDay()]}) · ${dItems.length}건`;
+              dTitle.textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${dows[dt.getDay()]}) · ${dItems.length}건`;
             } else {
-              dHead.textContent = `${dKey} · ${dItems.length}건`;
+              dTitle.textContent = `${dKey} · ${dItems.length}건`;
             }
-            mBody.appendChild(dHead);
+            dLeft.appendChild(dTitle);
+
+            const dChev = document.createElement('span');
+            dChev.style.cssText = 'font-size:11.5px;color:var(--text-muted);flex-shrink:0;';
+            dChev.textContent = isDateOpen ? '접기 ▴' : '펼치기 ▾';
+            dHead.appendChild(dLeft);
+            dHead.appendChild(dChev);
+
+            const dBody = document.createElement('div');
+            dBody.style.display = isDateOpen ? 'block' : 'none';
+            dHead.addEventListener('click', () => {
+              const next = dBody.style.display === 'none';
+              dBody.style.display = next ? 'block' : 'none';
+              expandedTrashDates.set(dKey, next);
+              dChev.textContent = next ? '접기 ▴' : '펼치기 ▾';
+            });
 
             dItems.forEach(t => {
               const itemRow = document.createElement('div');
@@ -3532,7 +3572,7 @@
               if (trashSelectMode) {
                 const chk = document.createElement('input');
                 chk.type = 'checkbox';
-                chk.className = 'trash-item-chk';
+                chk.className = 'trash-item-chk trash-row-chk';
                 chk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;';
                 chk.addEventListener('change', () => {
                   if (chk.checked) selIds.add(t.id);
@@ -3576,8 +3616,11 @@
 
               itemRow.appendChild(info);
               itemRow.appendChild(btns);
-              mBody.appendChild(itemRow);
+              dBody.appendChild(itemRow);
             });
+            dWrap.appendChild(dHead);
+            dWrap.appendChild(dBody);
+            mBody.appendChild(dWrap);
           });
           mBox.appendChild(mHead);
           mBox.appendChild(mBody);
