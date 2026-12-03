@@ -1097,6 +1097,63 @@
   @keyframes ptrSpin {
     to { transform: rotate(360deg); }
   }
+  .bubble-card.calc-plus {
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  .bubble-card.calc-minus {
+    border: 2px solid var(--danger);
+    background: rgba(217, 83, 111, 0.12);
+  }
+  .calc-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+  }
+  .bubble-card.calc-minus .calc-badge {
+    background: var(--danger);
+  }
+  .calc-bar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 35;
+    max-width: 876px;
+    margin: 0 auto;
+    background: var(--header-bg);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 10px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .calc-bar.open { display: flex; }
+  .calc-sum-main {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .calc-sum-sub {
+    font-size: 11.5px;
+    color: var(--text-sub);
+  }
+  .calc-bar-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
 </style>
 </head>
 <body>
@@ -1110,6 +1167,9 @@
         <button class="cal-nav-btn" id="nextDayBtn" type="button" title="다음날" style="font-size:15px;padding:4px 6px;">›</button>
       </div>
       <div class="top-icons">
+        <button class="icon-btn" id="calcModeBtn" type="button" title="메모 합계 계산">
+          <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
+        </button>
         <button class="icon-btn" id="exportBtn" type="button" title="내보내기">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         </button>
@@ -1164,6 +1224,18 @@
     </button>
   </div>
 </nav>
+
+<div class="calc-bar" id="calcBar">
+  <div>
+    <div class="calc-sum-main" id="calcSumText">합계 0</div>
+    <div class="calc-sum-sub" id="calcCountText">메모를 눌러 더하기(+) / 빼기(-)</div>
+  </div>
+  <div class="calc-bar-btns">
+    <button class="btn-ghost" id="calcAllDayBtn" type="button" style="font-size:12px;padding:6px 10px;">오늘 전체</button>
+    <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 10px;">해제</button>
+    <button class="btn-primary" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 12px;">완료</button>
+  </div>
+</div>
 
 <div class="toast" id="toastBar">
   <span id="toastMsg"></span>
@@ -1377,6 +1449,37 @@
   let selectedDate = todayStr();
   let monthExpanded = false;
   let activeMemoId = null;
+  let calcMode = false;
+  const calcSelected = new Map();
+  function extractMemoSum(text) {
+    if (!text) return 0;
+    const noTags = String(text).replace(/#\S+/g, ' ');
+    const matches = noTags.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g);
+    if (!matches) return 0;
+    return matches.reduce((acc, s) => {
+      const n = Number(s.replace(/,/g, ''));
+      return acc + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }
+  function renderCalcBar(allMemos) {
+    const bar = document.getElementById('calcBar');
+    const btn = document.getElementById('calcModeBtn');
+    if (btn) btn.classList.toggle('active', calcMode);
+    if (!bar) return;
+    bar.classList.toggle('open', calcMode);
+    if (!calcMode) return;
+    let total = 0, count = 0;
+    allMemos.forEach(m => {
+      const sign = calcSelected.get(m.id);
+      if (sign) {
+        count++;
+        total += sign * extractMemoSum(m.text);
+      }
+    });
+    const formatted = Number.isInteger(total) ? total.toLocaleString('ko-KR') : Number(total.toFixed(4)).toLocaleString('ko-KR');
+    document.getElementById('calcSumText').textContent = `합계 ${formatted}`;
+    document.getElementById('calcCountText').textContent = count ? `선택 ${count}건 · 다시 누르면 +/- 전환` : '메모를 눌러 더하기(+) / 빼기(-)';
+  }
   let editingId = null;
   let editingTimeId = null;
   let confirmDeleteId = null;
@@ -1827,7 +1930,8 @@
 
       const card = document.createElement('div');
       const isNum = /^[0-9]+(\.[0-9]+)?$/.test(m.text.trim());
-      card.className = 'bubble-card' + (isNum && editingId !== m.id ? ' num-only' : '');
+      const calcSign = calcMode ? calcSelected.get(m.id) : null;
+      card.className = 'bubble-card' + (isNum && editingId !== m.id ? ' num-only' : '') + (calcSign === 1 ? ' calc-plus' : calcSign === -1 ? ' calc-minus' : '');
 
       if (editingId === m.id) {
         const box = document.createElement('div');
@@ -1875,7 +1979,16 @@
       } else {
         if (m.text) {
           const body = document.createElement('div');
-          body.innerHTML = formatBody(m.text);
+          if (calcSign) {
+            const val = extractMemoSum(m.text);
+            const b = document.createElement('span');
+            b.className = 'calc-badge';
+            b.textContent = `${calcSign === 1 ? '+' : '-'}${val.toLocaleString('ko-KR')}`;
+            body.appendChild(b);
+          }
+          const span = document.createElement('span');
+          span.innerHTML = formatBody(m.text);
+          body.appendChild(span);
           card.appendChild(body);
         }
         if (Array.isArray(m.photos) && m.photos.length) {
@@ -1929,7 +2042,31 @@
           card.appendChild(acts);
         }
 
+        let lpTimer = null, lpTriggered = false;
+        card.addEventListener('touchstart', () => {
+          if (calcMode) return;
+          lpTriggered = false;
+          lpTimer = setTimeout(() => {
+            lpTriggered = true;
+            calcMode = true;
+            calcSelected.set(m.id, 1);
+            activeMemoId = null;
+            render();
+          }, 480);
+        }, { passive: true });
+        card.addEventListener('touchmove', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+        card.addEventListener('touchend', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+
         card.addEventListener('click', () => {
+          if (lpTriggered) { lpTriggered = false; return; }
+          if (calcMode) {
+            const cur = calcSelected.get(m.id);
+            if (!cur) calcSelected.set(m.id, 1);
+            else if (cur === 1) calcSelected.set(m.id, -1);
+            else calcSelected.delete(m.id);
+            render();
+            return;
+          }
           activeMemoId = activeMemoId === m.id ? null : m.id;
           confirmDeleteId = null;
           render();
@@ -2411,6 +2548,7 @@
     renderMain(allMemos);
     renderQuickPills();
     updateExport(allMemos);
+    renderCalcBar(allMemos);
   }
 
   function renderComposerPhotos() {
@@ -2664,6 +2802,26 @@
   };
   mainEl.addEventListener('touchend', endPtr, { passive: true });
   mainEl.addEventListener('touchcancel', endPtr, { passive: true });
+
+  document.getElementById('calcModeBtn').addEventListener('click', () => {
+    calcMode = !calcMode;
+    if (!calcMode) calcSelected.clear();
+    else activeMemoId = null;
+    render();
+  });
+  document.getElementById('calcAllDayBtn').addEventListener('click', () => {
+    loadMemos().filter(m => m.date === selectedDate).forEach(m => calcSelected.set(m.id, 1));
+    render();
+  });
+  document.getElementById('calcClearBtn').addEventListener('click', () => {
+    calcSelected.clear();
+    render();
+  });
+  document.getElementById('calcCloseBtn').addEventListener('click', () => {
+    calcMode = false;
+    calcSelected.clear();
+    render();
+  });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
     document.getElementById('exportSheet').classList.add('open');
