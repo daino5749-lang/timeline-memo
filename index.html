@@ -787,7 +787,7 @@
     top: 3px;
     left: 3px;
     bottom: 3px;
-    width: calc((100% - 18px) / 4);
+    width: calc((100% - 14px) / 3);
     background: var(--accent-soft);
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -1238,9 +1238,14 @@
 </div>
 
 <div class="floating-dock" id="floatingDock">
-  <div class="floating-inner">
+  <div class="floating-inner" style="align-items:flex-end;">
     <div class="quick-pills" id="quickPills"></div>
-    <button class="fab-add" id="fabAddBtn" type="button" aria-label="새 메모">+</button>
+    <div class="fab-stack">
+      <button class="fab-mic" id="fabSummaryBtn" type="button" aria-label="합계 보관함" title="합계 보관함">
+        <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
+      </button>
+      <button class="fab-add" id="fabAddBtn" type="button" aria-label="새 메모">+</button>
+    </div>
   </div>
 </div>
 
@@ -1249,9 +1254,6 @@
     <div class="tab-indicator" id="tabIndicator"></div>
     <button class="tab-btn active" data-tab="timeline" type="button" title="타임라인">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
-    </button>
-    <button class="tab-btn" data-tab="summary" type="button" title="합계 기록">
-      <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
     </button>
     <button class="tab-btn" data-tab="search" type="button" title="검색">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -3010,6 +3012,9 @@
   });
 
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
+  document.getElementById('fabSummaryBtn').addEventListener('click', () => {
+    switchTab('summary');
+  });
   document.getElementById('composerSheet').addEventListener('click', (e) => {
     if (e.target.id === 'composerSheet') closeComposer();
   });
@@ -3031,7 +3036,7 @@
   });
 
   // Bottom tabs + Liquid Glass finger drag sliding
-  const TAB_ORDER = ['timeline', 'summary', 'search', 'settings'];
+  const TAB_ORDER = ['timeline', 'search', 'settings'];
   function updateTabIndicator(customX = null, dragging = false) {
     const ind = document.getElementById('tabIndicator');
     if (!ind) return;
@@ -3040,6 +3045,11 @@
       ind.style.transform = `translateX(${customX}px) scale(1.05)`;
       return;
     }
+    if (currentTab === 'summary') {
+      ind.style.opacity = '0';
+      return;
+    }
+    ind.style.opacity = '1';
     ind.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
     const idx = Math.max(0, TAB_ORDER.indexOf(currentTab));
     ind.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
