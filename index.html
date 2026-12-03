@@ -729,6 +729,10 @@
     pointer-events: none;
     z-index: 0;
   }
+  .tab-indicator.dragging {
+    transition: transform 0.05s linear;
+    transform: scale(1.06);
+  }
   .tab-btn {
     position: relative;
     z-index: 1;
@@ -2368,27 +2372,67 @@
     }
   });
 
+  // Bottom tabs + Liquid Glass finger drag sliding
   const TAB_ORDER = ['timeline', 'tags', 'search', 'settings'];
-  function updateTabIndicator() {
-    const idx = Math.max(0, TAB_ORDER.indexOf(currentTab));
+  function updateTabIndicator(customX = null, dragging = false) {
     const ind = document.getElementById('tabIndicator');
-    if (ind) ind.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
+    if (!ind) return;
+    if (dragging && customX !== null) {
+      ind.style.transition = 'none';
+      ind.style.transform = `translateX(${customX}px) scale(1.05)`;
+      return;
+    }
+    ind.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
+    const idx = Math.max(0, TAB_ORDER.indexOf(currentTab));
+    ind.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
+  }
+  function switchTab(nextTab) {
+    if (!nextTab || nextTab === currentTab) { updateTabIndicator(); return; }
+    const oldIdx = TAB_ORDER.indexOf(currentTab);
+    const newIdx = TAB_ORDER.indexOf(nextTab);
+    currentTab = nextTab;
+    updateTabIndicator();
+    const mainEl = document.getElementById('mainContent');
+    mainEl.classList.remove('slide-next', 'slide-prev');
+    render();
+    void mainEl.offsetWidth;
+    mainEl.classList.add(newIdx > oldIdx ? 'slide-next' : 'slide-prev');
   }
   document.querySelectorAll('.tab-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      const nextTab = b.dataset.tab;
-      if (nextTab === currentTab) return;
-      const oldIdx = TAB_ORDER.indexOf(currentTab);
-      const newIdx = TAB_ORDER.indexOf(nextTab);
-      currentTab = nextTab;
-      updateTabIndicator();
-      const mainEl = document.getElementById('mainContent');
-      mainEl.classList.remove('slide-next', 'slide-prev');
-      render();
-      void mainEl.offsetWidth;
-      mainEl.classList.add(newIdx > oldIdx ? 'slide-next' : 'slide-prev');
-    });
+    b.addEventListener('click', () => switchTab(b.dataset.tab));
   });
+  const tabBarInner = document.querySelector('.tab-bar-inner');
+  if (tabBarInner) {
+    let tbDragging = false, tbStartX = 0, tbMoved = false, tbHoverIdx = 0;
+    tabBarInner.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      tbDragging = true;
+      tbMoved = false;
+      tbStartX = e.touches[0].clientX;
+      tbHoverIdx = Math.max(0, TAB_ORDER.indexOf(currentTab));
+    }, { passive: true });
+    tabBarInner.addEventListener('touchmove', (e) => {
+      if (!tbDragging) return;
+      const x = e.touches[0].clientX;
+      if (!tbMoved && Math.abs(x - tbStartX) > 6) tbMoved = true;
+      if (!tbMoved) return;
+      const rect = tabBarInner.getBoundingClientRect();
+      const ind = document.getElementById('tabIndicator');
+      const indW = ind ? ind.offsetWidth : (rect.width - 18) / 4;
+      const maxTx = rect.width - 6 - indW;
+      const rawTx = Math.max(0, Math.min(maxTx, x - rect.left - indW / 2 - 3));
+      updateTabIndicator(rawTx, true);
+      tbHoverIdx = Math.max(0, Math.min(3, Math.floor(((x - rect.left) / rect.width) * 4)));
+      document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === tbHoverIdx));
+    }, { passive: true });
+    const endTbDrag = () => {
+      if (!tbDragging) return;
+      tbDragging = false;
+      if (tbMoved) switchTab(TAB_ORDER[tbHoverIdx]);
+    };
+    tabBarInner.addEventListener('touchend', endTbDrag, { passive: true });
+    tabBarInner.addEventListener('touchcancel', () => { tbDragging = false; updateTabIndicator(); render(); }, { passive: true });
+  }
   updateTabIndicator();
 
   document.getElementById('exportBtn').addEventListener('click', () => {
