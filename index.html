@@ -1240,12 +1240,12 @@
 <div class="calc-bar" id="calcBar">
   <div>
     <div class="calc-sum-main" id="calcSumText">합계 0</div>
-    <div class="calc-sum-sub" id="calcCountText">메모를 눌러 더하기(+) / 빼기(-)</div>
+    <div class="calc-sum-sub" id="calcCountText">꾹 누른 채 위아래로 긁어 선택</div>
   </div>
   <div class="calc-bar-btns">
-    <button class="btn-ghost" id="calcAllDayBtn" type="button" style="font-size:12px;padding:6px 10px;">오늘 전체</button>
-    <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 10px;">해제</button>
-    <button class="btn-primary" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 12px;">완료</button>
+    <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 9px;">해제</button>
+    <button class="btn-ghost" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 9px;">닫기</button>
+    <button class="btn-primary" id="calcSaveBtn" type="button" style="font-size:12px;padding:6px 13px;">입력</button>
   </div>
 </div>
 
@@ -1463,6 +1463,9 @@
   let activeMemoId = null;
   let calcMode = false;
   const calcSelected = new Map();
+  let isDragSelecting = false;
+  let dragStartIdx = -1;
+  let dragCurrentIds = [];
   function extractMemoSum(text) {
     if (!text) return 0;
     const noTags = String(text).replace(/#\S+/g, ' ');
@@ -1490,7 +1493,25 @@
     });
     const formatted = Number.isInteger(total) ? total.toLocaleString('ko-KR') : Number(total.toFixed(4)).toLocaleString('ko-KR');
     document.getElementById('calcSumText').textContent = `합계 ${formatted}`;
-    document.getElementById('calcCountText').textContent = count ? `선택 ${count}건 · 다시 누르면 +/- 전환` : '메모를 눌러 더하기(+) / 빼기(-)';
+    document.getElementById('calcCountText').textContent = count ? `선택 ${count}건 · 탭하면 +/- 전환` : '꾹 누른 채 위아래로 긁어 선택';
+  }
+  function applyDragRange(startIdx, endIdx) {
+    const lo = Math.min(startIdx, endIdx);
+    const hi = Math.max(startIdx, endIdx);
+    for (let i = lo; i <= hi; i++) {
+      const id = dragCurrentIds[i];
+      if (id && !calcSelected.has(id)) calcSelected.set(id, 1);
+    }
+    document.querySelectorAll('.swipe-wrap[data-calc-idx]').forEach(el => {
+      const idx = Number(el.getAttribute('data-calc-idx'));
+      const id = dragCurrentIds[idx];
+      const cardEl = el.querySelector('.bubble-card');
+      if (!cardEl || !id) return;
+      const sign = calcSelected.get(id);
+      cardEl.classList.toggle('calc-plus', sign === 1);
+      cardEl.classList.toggle('calc-minus', sign === -1);
+    });
+    renderCalcBar(loadMemos());
   }
   let editingId = null;
   let editingTimeId = null;
@@ -1843,9 +1864,11 @@
   function buildTimelineRows(items) {
     const list = document.createElement('div');
     list.className = 'timeline-rows';
-    items.forEach(m => {
+    dragCurrentIds = items.map(x => x.id);
+    items.forEach((m, idx) => {
       const wrap = document.createElement('div');
       wrap.className = 'swipe-wrap';
+      wrap.setAttribute('data-calc-idx', String(idx));
 
       const bgLeft = document.createElement('div');
       bgLeft.className = 'swipe-bg left-hint';
@@ -2054,21 +2077,49 @@
           card.appendChild(acts);
         }
 
-        let lpTimer = null, lpTriggered = false;
-        card.addEventListener('touchstart', () => {
-          if (calcMode) return;
+        let lpTimer = null, lpTriggered = false, startY = 0;
+        card.addEventListener('touchstart', (e) => {
+          startY = e.touches[0].clientY;
           lpTriggered = false;
+          if (calcMode) {
+            isDragSelecting = true;
+            dragStartIdx = idx;
+            return;
+          }
           lpTimer = setTimeout(() => {
             lpTriggered = true;
+            isDragSelecting = true;
+            dragStartIdx = idx;
             if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} }
             calcMode = true;
             calcSelected.set(m.id, 1);
             activeMemoId = null;
             render();
-          }, 420);
+          }, 380);
         }, { passive: true });
-        card.addEventListener('touchmove', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
-        card.addEventListener('touchend', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+        card.addEventListener('touchmove', (e) => {
+          if (lpTimer && Math.abs(e.touches[0].clientY - startY) > 10) {
+            clearTimeout(lpTimer);
+            lpTimer = null;
+          }
+          if (!isDragSelecting) return;
+          e.preventDefault();
+          const t = e.touches[0];
+          const hit = document.elementFromPoint(t.clientX, t.clientY);
+          const wrapEl = hit && hit.closest ? hit.closest('.swipe-wrap[data-calc-idx]') : null;
+          if (wrapEl) {
+            const targetIdx = Number(wrapEl.getAttribute('data-calc-idx'));
+            if (!Number.isNaN(targetIdx)) applyDragRange(dragStartIdx, targetIdx);
+          }
+        }, { passive: false });
+        card.addEventListener('touchend', () => {
+          if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+          if (isDragSelecting) {
+            isDragSelecting = false;
+            dragStartIdx = -1;
+            render();
+          }
+        }, { passive: true });
 
         card.addEventListener('click', () => {
           if (lpTriggered) { lpTriggered = false; return; }
@@ -2822,10 +2873,6 @@
     else activeMemoId = null;
     render();
   });
-  document.getElementById('calcAllDayBtn').addEventListener('click', () => {
-    loadMemos().filter(m => m.date === selectedDate).forEach(m => calcSelected.set(m.id, 1));
-    render();
-  });
   document.getElementById('calcClearBtn').addEventListener('click', () => {
     calcSelected.clear();
     render();
@@ -2834,6 +2881,21 @@
     calcMode = false;
     calcSelected.clear();
     render();
+  });
+  document.getElementById('calcSaveBtn').addEventListener('click', () => {
+    const allMemos = loadMemos();
+    let total = 0, count = 0;
+    allMemos.forEach(m => {
+      const sign = calcSelected.get(m.id);
+      if (sign) { count++; total += sign * extractMemoSum(m.text); }
+    });
+    if (!count) { showToast('선택한 메모가 없어요'); return; }
+    const formatted = Number.isInteger(total) ? total.toLocaleString('ko-KR') : Number(total.toFixed(4)).toLocaleString('ko-KR');
+    addMemo(`합계 ${formatted}`);
+    calcMode = false;
+    calcSelected.clear();
+    render();
+    showToast(`합계 ${formatted} 메모를 적었어요`);
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
