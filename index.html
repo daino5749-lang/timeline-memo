@@ -1502,6 +1502,8 @@
       const id = dragCurrentIds[i];
       if (id && !calcSelected.has(id)) calcSelected.set(id, 1);
     }
+    const allById = new Map(loadMemos().map(x => [x.id, x]));
+    let running = 0;
     document.querySelectorAll('.swipe-wrap[data-calc-idx]').forEach(el => {
       const idx = Number(el.getAttribute('data-calc-idx'));
       const id = dragCurrentIds[idx];
@@ -1510,6 +1512,23 @@
       const sign = calcSelected.get(id);
       cardEl.classList.toggle('calc-plus', sign === 1);
       cardEl.classList.toggle('calc-minus', sign === -1);
+      const item = allById.get(id);
+      let badge = cardEl.querySelector('.calc-badge');
+      if (sign && item) {
+        running += sign * extractMemoSum(item.text);
+        const fmt = Number.isInteger(running) ? running.toLocaleString('ko-KR') : Number(running.toFixed(4)).toLocaleString('ko-KR');
+        if (!badge) {
+          const bodyDiv = cardEl.querySelector('div');
+          if (bodyDiv) {
+            badge = document.createElement('span');
+            badge.className = 'calc-badge';
+            bodyDiv.insertBefore(badge, bodyDiv.firstChild);
+          }
+        }
+        if (badge) badge.textContent = (sign === -1 ? '(-) ' : '') + fmt;
+      } else if (badge) {
+        badge.remove();
+      }
     });
     renderCalcBar(loadMemos());
   }
@@ -1865,6 +1884,17 @@
     const list = document.createElement('div');
     list.className = 'timeline-rows';
     dragCurrentIds = items.map(x => x.id);
+    const runningMap = new Map();
+    if (calcMode) {
+      let running = 0;
+      items.forEach(item => {
+        const s = calcSelected.get(item.id);
+        if (s) {
+          running += s * extractMemoSum(item.text);
+          runningMap.set(item.id, running);
+        }
+      });
+    }
     items.forEach((m, idx) => {
       const wrap = document.createElement('div');
       wrap.className = 'swipe-wrap';
@@ -2015,10 +2045,11 @@
         if (m.text) {
           const body = document.createElement('div');
           if (calcSign) {
-            const val = extractMemoSum(m.text);
+            const runVal = runningMap.has(m.id) ? runningMap.get(m.id) : extractMemoSum(m.text);
+            const fmtRun = Number.isInteger(runVal) ? runVal.toLocaleString('ko-KR') : Number(runVal.toFixed(4)).toLocaleString('ko-KR');
             const b = document.createElement('span');
             b.className = 'calc-badge';
-            b.textContent = `${calcSign === 1 ? '+' : '-'}${val.toLocaleString('ko-KR')}`;
+            b.textContent = (calcSign === -1 ? '(-) ' : '') + fmtRun;
             body.appendChild(b);
           }
           const span = document.createElement('span');
