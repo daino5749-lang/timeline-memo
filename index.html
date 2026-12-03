@@ -1527,6 +1527,7 @@
   let selectedDate = todayStr();
   let monthExpanded = false;
   let trashExpanded = false;
+  let expandedTrashMonths = new Map();
   let trashSelectMode = false;
   let highlightMemoId = null;
   const expandedSummaryDates = new Set();
@@ -3421,56 +3422,112 @@
           card6.appendChild(selBar);
         }
 
+        // Group trashItems by month (YYYY-MM) and date (YYYY-MM-DD)
+        const byMonthTrash = new Map();
         trashItems.forEach(t => {
-          const itemRow = document.createElement('div');
-          itemRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);';
-          if (trashSelectMode) {
-            const chk = document.createElement('input');
-            chk.type = 'checkbox';
-            chk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;';
-            chk.addEventListener('change', () => {
-              if (chk.checked) selIds.add(t.id);
-              else selIds.delete(t.id);
-              const si = document.getElementById('trashSelInfo');
-              if (si) si.textContent = selIds.size ? `${selIds.size}건 선택됨` : '항목을 선택해 주세요';
-            });
-            itemRow.appendChild(chk);
-          }
-          const info = document.createElement('div');
-          info.style.cssText = 'min-width:0;flex:1;';
-          const meta = document.createElement('div');
-          meta.style.cssText = 'font-size:11.5px;color:var(--text-muted);';
-          const pCnt = (t.photos && t.photos.length) ? ` · 사진 ${t.photos.length}장` : '';
-          meta.textContent = `${t.date} ${t.time}${pCnt}`;
-          const txt = document.createElement('div');
-          txt.style.cssText = 'font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-          txt.textContent = t.text || '(사진 메모)';
-          info.appendChild(meta);
-          info.appendChild(txt);
-
-          const btns = document.createElement('div');
-          btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
-          const resB = document.createElement('button');
-          resB.type = 'button';
-          resB.className = 'btn-ghost';
-          resB.style.cssText = 'font-size:12px;padding:5px 10px;color:var(--accent-text);';
-          resB.textContent = '복구';
-          resB.addEventListener('click', () => restoreTrash(t.id));
-          const delB = document.createElement('button');
-          delB.type = 'button';
-          delB.className = 'btn-ghost';
-          delB.style.cssText = 'font-size:12px;padding:5px 8px;color:var(--danger);';
-          delB.textContent = '삭제';
-          delB.addEventListener('click', () => {
-            localStorage.removeItem(TRASH_PREFIX + t.id);
-            render();
+          const ym = (t.date || '').slice(0, 7) || '기타';
+          if (!byMonthTrash.has(ym)) byMonthTrash.set(ym, []);
+          byMonthTrash.get(ym).push(t);
+        });
+        const curYmTrash = todayStr().slice(0, 7);
+        Array.from(byMonthTrash.entries()).forEach(([ym, mItems], mIdx) => {
+          const mBox = document.createElement('div');
+          mBox.style.cssText = 'margin-top:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);';
+          const mHead = document.createElement('div');
+          mHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;background:var(--surface-soft);';
+          const isOpen = expandedTrashMonths.has(ym) ? expandedTrashMonths.get(ym) : (ym === curYmTrash || mIdx === 0);
+          const ymLabel = ym.includes('-') ? `${Number(ym.split('-')[0])}년 ${Number(ym.split('-')[1])}월` : ym;
+          mHead.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:13.5px;font-weight:800;color:var(--text);">${ymLabel}</span>
+              <span style="font-size:12px;color:var(--text-sub);">${mItems.length}건</span>
+            </div>
+            <span class="tmonth-chev" style="font-size:12px;color:var(--text-sub);">${isOpen ? '접기 ▴' : '펼치기 ▾'}</span>
+          `;
+          const mBody = document.createElement('div');
+          mBody.style.display = isOpen ? 'block' : 'none';
+          mBody.style.padding = '0 10px 6px';
+          mHead.addEventListener('click', () => {
+            const next = mBody.style.display === 'none';
+            mBody.style.display = next ? 'block' : 'none';
+            expandedTrashMonths.set(ym, next);
+            mHead.querySelector('.tmonth-chev').textContent = next ? '접기 ▴' : '펼치기 ▾';
           });
-          btns.appendChild(resB);
-          btns.appendChild(delB);
 
-          itemRow.appendChild(info);
-          itemRow.appendChild(btns);
-          card6.appendChild(itemRow);
+          // Group by date inside month
+          const byDateTrash = new Map();
+          mItems.forEach(t => {
+            const dKey = t.date || '날짜 없음';
+            if (!byDateTrash.has(dKey)) byDateTrash.set(dKey, []);
+            byDateTrash.get(dKey).push(t);
+          });
+          Array.from(byDateTrash.entries()).forEach(([dKey, dItems]) => {
+            const dHead = document.createElement('div');
+            dHead.style.cssText = 'font-size:11.5px;font-weight:700;color:var(--accent-text);padding:8px 0 4px;border-top:1px solid var(--border);';
+            if (dKey.includes('-')) {
+              const dt = parseDate(dKey);
+              const dows = ['일','월','화','수','목','금','토'];
+              dHead.textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${dows[dt.getDay()]}) · ${dItems.length}건`;
+            } else {
+              dHead.textContent = `${dKey} · ${dItems.length}건`;
+            }
+            mBody.appendChild(dHead);
+
+            dItems.forEach(t => {
+              const itemRow = document.createElement('div');
+              itemRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px dashed var(--border);';
+              if (trashSelectMode) {
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;';
+                chk.addEventListener('change', () => {
+                  if (chk.checked) selIds.add(t.id);
+                  else selIds.delete(t.id);
+                  const si = document.getElementById('trashSelInfo');
+                  if (si) si.textContent = selIds.size ? `${selIds.size}건 선택됨` : '항목을 선택해 주세요';
+                });
+                itemRow.appendChild(chk);
+              }
+              const info = document.createElement('div');
+              info.style.cssText = 'min-width:0;flex:1;';
+              const meta = document.createElement('div');
+              meta.style.cssText = 'font-size:11.5px;color:var(--text-muted);';
+              const pCnt = (t.photos && t.photos.length) ? ` · 사진 ${t.photos.length}장` : '';
+              meta.textContent = `${t.time || ''}${pCnt}`;
+              const txt = document.createElement('div');
+              txt.style.cssText = 'font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+              txt.textContent = t.text || '(사진 메모)';
+              info.appendChild(meta);
+              info.appendChild(txt);
+
+              const btns = document.createElement('div');
+              btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+              const resB = document.createElement('button');
+              resB.type = 'button';
+              resB.className = 'btn-ghost';
+              resB.style.cssText = 'font-size:12px;padding:5px 10px;color:var(--accent-text);';
+              resB.textContent = '복구';
+              resB.addEventListener('click', () => restoreTrash(t.id));
+              const delB = document.createElement('button');
+              delB.type = 'button';
+              delB.className = 'btn-ghost';
+              delB.style.cssText = 'font-size:12px;padding:5px 8px;color:var(--danger);';
+              delB.textContent = '삭제';
+              delB.addEventListener('click', () => {
+                localStorage.removeItem(TRASH_PREFIX + t.id);
+                render();
+              });
+              btns.appendChild(resB);
+              btns.appendChild(delB);
+
+              itemRow.appendChild(info);
+              itemRow.appendChild(btns);
+              mBody.appendChild(itemRow);
+            });
+          });
+          mBox.appendChild(mHead);
+          mBox.appendChild(mBody);
+          card6.appendChild(mBox);
         });
       }
       }
