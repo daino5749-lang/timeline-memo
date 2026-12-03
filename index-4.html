@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="타임라인 메모">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ef9cb8%22/><text x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22>📝</text></svg>">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ef9cb8%22/><text x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22>📝</text></svg>">
+<title>타임라인 메모</title>
+<style>
+  :root {
+    --bg: #ecebec;
+    --header-bg: #ffffff;
+    --surface: #ffffff;
+    --surface-soft: #f5f2f4;
+    --border: #e6dfe4;
+    --text: #1f1b24;
+    --text-sub: #6d6475;
+    --text-muted: #a399ab;
+    --accent: #ef9cb8;
+    --accent-deep: #df779c;
+    --accent-soft: #fdecf2;
+    --accent-text: #b84a72;
+    --danger: #d9536f;
+    --shadow: 0 2px 8px rgba(45, 25, 38, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141216;
+      --header-bg: #1d1a20;
+      --surface: #252129;
+      --surface-soft: #2e2933;
+      --border: #3a3340;
+      --text: #f3eef5;
+      --text-sub: #b5aab9;
+      --text-muted: #7c7185;
+      --accent: #e889aa;
+      --accent-deep: #ee9bb8;
+      --accent-soft: rgba(232, 137, 170, 0.16);
+      --accent-text: #f5b3cb;
+      --danger: #f0718a;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    min-height: 100dvh;
+  }
+
+  .app {
+    max-width: 900px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  /* Top Header + Calendar */
+  .top-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 8px;
+  }
+  .date-title-btn {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    padding: 2px 0;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .top-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 16px;
+  }
+  .icon-btn:active { background: var(--surface-soft); }
+  .icon-btn.active { background: var(--accent-soft); color: var(--accent-text); }
+  .icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Calendar Strip */
+  .cal-wrap {
+    padding: 4px 10px 10px;
+  }
+  .cal-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .cal-nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 14px;
+    padding: 2px 8px;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    row-gap: 4px;
+  }
+  .cal-dow {
+    font-size: 12px;
+    color: var(--text-sub);
+    padding-bottom: 4px;
+    font-weight: 500;
+  }
+  .cal-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 0;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+  }
+  .cal-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .cal-cell.other-month .cal-num { color: var(--text-muted); }
+  .cal-cell.selected .cal-num {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+  .cal-cell.today:not(.selected) .cal-num {
+    border: 1.5px solid var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+  .cal-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    margin-top: 2px;
+    background: transparent;
+  }
+  .cal-cell.has-memo .cal-dot { background: var(--text-muted); }
+  .cal-cell.selected.has-memo .cal-dot { background: var(--accent-deep); }
+
+  /* Content area */
+  .content {
+    flex: 1;
+    padding: 14px 14px calc(134px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 760px) {
+    .content { padding: 18px 24px calc(134px + env(safe-area-inset-bottom)); }
+  }
+
+  /* Timeline rows (DrawerJournal style) */
+  .timeline-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .swipe-wrap {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+  .swipe-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+  .swipe-bg.left-hint {
+    background: rgba(217, 83, 111, 0.16);
+    color: var(--danger);
+    justify-content: flex-end;
+  }
+  .swipe-bg.right-hint {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    justify-content: flex-start;
+  }
+  .entry-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    touch-action: pan-y;
+    transition: transform 0.18s ease;
+  }
+  .entry-row.swiping { transition: none; }
+  .time-pill {
+    flex-shrink: 0;
+    margin-top: 6px;
+    background: var(--surface);
+    color: var(--text-sub);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+  }
+  .bubble-card {
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 8px 13px;
+    font-size: 15px;
+    box-shadow: var(--shadow);
+    max-width: calc(100% - 64px);
+    word-break: break-word;
+    white-space: pre-wrap;
+    cursor: pointer;
+  }
+  .bubble-card.num-only {
+    font-weight: 500;
+    min-width: 36px;
+    text-align: center;
+  }
+  .memo-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .memo-photos:first-child { margin-top: 0; }
+  .memo-photo-thumb {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .composer-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .composer-photo-item {
+    position: relative;
+    width: 64px;
+    height: 64px;
+  }
+  .composer-photo-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .composer-photo-item button {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .sheet-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .photo-pick-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(0, 0, 0, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 12px;
+    object-fit: contain;
+  }
+  .tag {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .entry-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .act-btn {
+    border: none;
+    background: var(--surface-soft);
+    color: var(--text-sub);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .act-btn.danger { color: var(--danger); }
+
+  .edit-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 220px;
+  }
+  .edit-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .edit-box input, .edit-box textarea {
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 6px 9px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .edit-box textarea { width: 100%; min-height: 54px; resize: vertical; }
+
+  .empty-box {
+    text-align: center;
+    padding: 56px 20px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* Subviews: Tags / Search / Settings */
+  .panel-card {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    color: var(--text);
+  }
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tag-pill {
+    border: none;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .search-inp {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+
+  /* Floating Quick Bar + FAB */
+  .floating-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    z-index: 25;
+    pointer-events: none;
+  }
+  .floating-inner {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 14px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .quick-pills {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .quick-pills::-webkit-scrollbar { display: none; }
+  .quick-btn {
+    height: 42px;
+    min-width: 48px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 156, 184, 0.5);
+    background: var(--header-bg);
+    color: var(--accent-text);
+    font-size: 16px;
+    font-weight: 700;
+    font-family: "JetBrains Mono", Pretendard, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    transition: transform 0.08s ease;
+  }
+  .quick-btn:active { transform: scale(0.92); }
+  .fab-add {
+    pointer-events: auto;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(223, 119, 156, 0.38);
+    flex-shrink: 0;
+  }
+  .fab-add:active { transform: scale(0.94); }
+
+  /* Bottom Tab Bar */
+  .bottom-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background: var(--header-bg);
+    border-top: 1px solid var(--border);
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  }
+  .bottom-tabs-inner {
+    max-width: 900px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    height: 42px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    font-family: inherit;
+  }
+  .tab-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .tab-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Composer Sheet & Modal */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(15, 10, 18, 0.38);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet-card {
+    width: 100%;
+    max-width: 640px;
+    background: var(--header-bg);
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-sub);
+  }
+  .sheet-card textarea {
+    width: 100%;
+    min-height: 88px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 12px;
+    font-size: 15px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+  }
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-ghost {
+    border: none;
+    background: var(--surface-soft);
+    color: var(--text-sub);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* Settings list */
+  .btn-list-edit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .chip-rem {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .chip-rem input {
+    width: 68px;
+    border: 1px solid var(--border);
+    background: var(--header-bg);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+  }
+  .chip-rem button {
+    border: none;
+    background: transparent;
+    color: var(--accent-text);
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 3px;
+    font-size: 13px;
+  }
+  .add-btn-row { display: flex; gap: 8px; }
+  .add-btn-row input {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .backup-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .backup-btn {
+    flex: 1;
+    min-width: 120px;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(114px + env(safe-area-inset-bottom));
+    z-index: 60;
+    background: rgba(31, 27, 36, 0.92);
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    white-space: nowrap;
+  }
+  .toast.open { display: flex; }
+  .toast button {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-chrome">
+    <div class="top-bar">
+      <button class="date-title-btn" id="dateTitleBtn" type="button">12월 3일 (목)</button>
+      <div class="top-icons">
+        <a class="icon-btn" id="exportBtn" download="timeline-memo.txt" href="#" title="내보내기">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        </a>
+        <button class="icon-btn" id="monthToggleBtn" type="button" title="월간 달력">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </button>
+        <button class="icon-btn" id="todayBtn" type="button" title="오늘로 이동">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="cal-wrap" id="calWrap">
+      <div class="cal-nav" id="calNav" style="display:none;">
+        <button class="cal-nav-btn" id="prevPeriodBtn" type="button">◀</button>
+        <span id="calMonthLabel"></span>
+        <button class="cal-nav-btn" id="nextPeriodBtn" type="button">▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </div>
+
+  <main class="content" id="mainContent"></main>
+</div>
+
+<div class="floating-dock" id="floatingDock">
+  <div class="floating-inner">
+    <div class="quick-pills" id="quickPills"></div>
+    <button class="fab-add" id="fabAddBtn" type="button" aria-label="새 메모">+</button>
+  </div>
+</div>
+
+<nav class="bottom-tabs">
+  <div class="bottom-tabs-inner">
+    <button class="tab-btn active" data-tab="timeline" type="button" title="타임라인">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="tags" type="button" title="태그">
+      <svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="search" type="button" title="검색">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="settings" type="button" title="설정">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="toast" id="toastBar">
+  <span id="toastMsg"></span>
+  <button id="toastUndoBtn" type="button" style="display:none;">되돌리기</button>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <img id="lightboxImg" src="" alt="사진">
+</div>
+
+<div class="sheet-backdrop" id="composerSheet">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <span id="composerTimeLabel">지금 기록</span>
+      <button class="btn-ghost" id="closeSheetBtn" type="button">닫기</button>
+    </div>
+    <textarea id="memoInput" placeholder="지금 생각이나 메모를 적으면 현재 시간으로 바로 올라가요"></textarea>
+    <div class="composer-photos" id="composerPhotos"></div>
+    <div class="sheet-tools">
+      <input type="file" id="photoInput" accept="image/*" multiple style="display:none;">
+      <button class="photo-pick-btn" id="pickPhotoBtn" type="button">📷 사진 추가</button>
+      <button class="btn-primary" id="saveMemoBtn" type="button" style="flex:1;">등록</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const MEMO_PREFIX = 'memo_';
+  const CFG_QUICK_KEY = 'cfg_quick_btns';
+  const CFG_INSTANT_KEY = 'cfg_instant_mode';
+  const DEFAULT_QUICK = ['1', '2'];
+
+  let currentTab = 'timeline';
+  let selectedDate = todayStr();
+  let monthExpanded = false;
+  let activeMemoId = null;
+  let editingId = null;
+  let confirmDeleteId = null;
+  let editingQuickIdx = null;
+  let selectedTag = null;
+  let searchQuery = '';
+  let lastDeletedMemo = null;
+  let toastTimer = null;
+  let pendingPhotos = [];
+
+  function compressImage(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.75));
+        };
+        img.onerror = () => resolve(null);
+        img.src = e.target.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function showToast(msg, undoMemo = null) {
+    const bar = document.getElementById('toastBar');
+    const msgEl = document.getElementById('toastMsg');
+    const undoBtn = document.getElementById('toastUndoBtn');
+    msgEl.textContent = msg;
+    lastDeletedMemo = undoMemo;
+    undoBtn.style.display = undoMemo ? 'inline-block' : 'none';
+    bar.classList.add('open');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      bar.classList.remove('open');
+      lastDeletedMemo = null;
+    }, 4000);
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function todayStr(d = new Date()) {
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  function timeStr(d = new Date()) {
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function parseDate(str) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function formatHeaderDate(str) {
+    const dt = parseDate(str);
+    const w = ['일', '월', '화', '수', '목', '금', '토'][dt.getDay()];
+    return `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w})`;
+  }
+
+  function getQuickBtns() {
+    const raw = localStorage.getItem(CFG_QUICK_KEY);
+    if (!raw) return [...DEFAULT_QUICK];
+    try {
+      const p = JSON.parse(raw);
+      return Array.isArray(p) && p.length ? p : [...DEFAULT_QUICK];
+    } catch { return [...DEFAULT_QUICK]; }
+  }
+  function saveQuickBtns(list) {
+    localStorage.setItem(CFG_QUICK_KEY, JSON.stringify(list));
+  }
+  function isInstantMode() {
+    const raw = localStorage.getItem(CFG_INSTANT_KEY);
+    return raw === null ? true : raw === '1';
+  }
+  function setInstantMode(val) {
+    localStorage.setItem(CFG_INSTANT_KEY, val ? '1' : '0');
+  }
+
+  function loadMemos() {
+    const items = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(MEMO_PREFIX)) {
+        try {
+          const obj = JSON.parse(localStorage.getItem(k));
+          if (obj && obj.id && obj.text !== undefined) items.push(obj);
+        } catch {}
+      }
+    }
+    items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    return items;
+  }
+
+  function addMemo(text, photos = []) {
+    const clean = (text || '').trim();
+    const cleanPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
+    if (!clean && !cleanPhotos.length) return;
+    const now = new Date();
+    const targetDate = selectedDate || todayStr(now);
+    const tStr = timeStr(now);
+    const [yy, mm, dd] = targetDate.split('-').map(Number);
+    const ts = new Date(yy, mm - 1, dd, now.getHours(), now.getMinutes(), now.getSeconds()).getTime();
+    const id = `${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
+    const obj = { id, date: targetDate, time: tStr, ts, text: clean };
+    if (cleanPhotos.length) obj.photos = cleanPhotos;
+    try {
+      localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(obj));
+    } catch {
+      showToast('저장 공간이 부족해요. 사진을 줄여서 올려 보세요');
+      return;
+    }
+    activeMemoId = null;
+    editingId = null;
+    confirmDeleteId = null;
+    render();
+  }
+
+  function updateMemo(id, newDate, newTime, newText) {
+    const key = MEMO_PREFIX + id;
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    try {
+      const obj = JSON.parse(raw);
+      obj.date = newDate || obj.date;
+      obj.time = newTime || obj.time;
+      obj.text = newText.trim();
+      const [yy, mm, dd] = obj.date.split('-').map(Number);
+      const [hh, mi] = obj.time.split(':').map(Number);
+      obj.ts = new Date(yy, mm - 1, dd, hh, mi, 0).getTime();
+      localStorage.setItem(key, JSON.stringify(obj));
+    } catch {}
+    editingId = null;
+    activeMemoId = null;
+    render();
+  }
+
+  function deleteMemo(id, withToast = false) {
+    const raw = localStorage.getItem(MEMO_PREFIX + id);
+    let backup = null;
+    if (raw) { try { backup = JSON.parse(raw); } catch {} }
+    localStorage.removeItem(MEMO_PREFIX + id);
+    confirmDeleteId = null;
+    activeMemoId = null;
+    render();
+    if (withToast && backup) showToast('메모를 삭제했어요', backup);
+  }
+
+  function importMemosFromText(content) {
+    const existing = new Set(loadMemos().map(m => `${m.date}|${m.time}|${m.text}`));
+    let added = 0;
+
+    // Try JSON first
+    try {
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(item => {
+          if (item && item.date && item.time && (item.text !== undefined || (item.photos && item.photos.length))) {
+            const txt = String(item.text || '').trim();
+            const keyStr = `${item.date}|${item.time}|${txt}|${(item.photos || []).length}`;
+            if ((txt || (item.photos && item.photos.length)) && !existing.has(keyStr)) {
+              const [yy, mm, dd] = item.date.split('-').map(Number);
+              const [hh, mi] = item.time.split(':').map(Number);
+              const ts = new Date(yy, mm - 1, dd, hh || 0, mi || 0, 0).getTime();
+              const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+              const obj = { id, date: item.date, time: item.time, ts, text: txt };
+              if (Array.isArray(item.photos) && item.photos.length) obj.photos = item.photos;
+              localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(obj));
+              existing.add(keyStr);
+              added++;
+            }
+          }
+        });
+        render();
+        showToast(`${added}개의 메모를 불러왔어요`);
+        return;
+      }
+    } catch {}
+
+    // Parse exported TXT format: [YYYY-MM-DD HH:MM] text (supports multiline)
+    const lines = content.replace(/\r\n/g, '\n').split('\n');
+    const entries = [];
+    let cur = null;
+    const re = /^\[(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})\]\s*(.*)$/;
+    lines.forEach(line => {
+      const m = line.match(re);
+      if (m) {
+        if (cur) entries.push(cur);
+        cur = { date: m[1], time: m[2], text: m[3] };
+      } else if (cur) {
+        cur.text += '\n' + line;
+      }
+    });
+    if (cur) entries.push(cur);
+
+    entries.forEach(item => {
+      const txt = item.text.trim();
+      const keyStr = `${item.date}|${item.time}|${txt}`;
+      if (txt && !existing.has(keyStr)) {
+        const [yy, mm, dd] = item.date.split('-').map(Number);
+        const [hh, mi] = item.time.split(':').map(Number);
+        const ts = new Date(yy, mm - 1, dd, hh || 0, mi || 0, 0).getTime();
+        const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        localStorage.setItem(MEMO_PREFIX + id, JSON.stringify({
+          id, date: item.date, time: item.time, ts, text: txt
+        }));
+        existing.add(keyStr);
+        added++;
+      }
+    });
+    render();
+    showToast(entries.length ? `${added}개의 메모를 불러왔어요` : '불러올 수 있는 형식이 아니에요');
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function formatBody(s) {
+    return escapeHtml(s).replace(/(#[^\s#]+)/g, '<span class="tag">$1</span>');
+  }
+
+  function renderCalendar(allMemos) {
+    document.getElementById('dateTitleBtn').textContent = formatHeaderDate(selectedDate);
+    const memoDates = new Set(allMemos.map(m => m.date));
+    const selDt = parseDate(selectedDate);
+    const today = todayStr();
+
+    const calNav = document.getElementById('calNav');
+    calNav.style.display = monthExpanded ? 'flex' : 'none';
+    document.getElementById('calMonthLabel').textContent = `${selDt.getFullYear()}년 ${selDt.getMonth() + 1}월`;
+    document.getElementById('monthToggleBtn').classList.toggle('active', monthExpanded);
+
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+    ['일', '월', '화', '수', '목', '금', '토'].forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'cal-dow';
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    const cells = [];
+    if (!monthExpanded) {
+      const start = new Date(selDt);
+      start.setDate(selDt.getDate() - selDt.getDay());
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        cells.push({ dt: d, inMonth: d.getMonth() === selDt.getMonth() });
+      }
+    } else {
+      const first = new Date(selDt.getFullYear(), selDt.getMonth(), 1);
+      const last = new Date(selDt.getFullYear(), selDt.getMonth() + 1, 0);
+      const startOffset = first.getDay();
+      for (let i = startOffset - 1; i >= 0; i--) {
+        const d = new Date(first);
+        d.setDate(first.getDate() - (i + 1));
+        cells.push({ dt: d, inMonth: false });
+      }
+      for (let day = 1; day <= last.getDate(); day++) {
+        cells.push({ dt: new Date(selDt.getFullYear(), selDt.getMonth(), day), inMonth: true });
+      }
+      while (cells.length % 7 !== 0) {
+        const d = new Date(last);
+        d.setDate(last.getDate() + (cells.length - startOffset - last.getDate() + 1));
+        cells.push({ dt: d, inMonth: false });
+      }
+    }
+
+    cells.forEach(({ dt, inMonth }) => {
+      const dStr = todayStr(dt);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cal-cell'
+        + (!inMonth ? ' other-month' : '')
+        + (dStr === selectedDate ? ' selected' : '')
+        + (dStr === today ? ' today' : '')
+        + (memoDates.has(dStr) ? ' has-memo' : '');
+      btn.innerHTML = `<span class="cal-num">${dt.getDate()}</span><span class="cal-dot"></span>`;
+      btn.addEventListener('click', () => {
+        selectedDate = dStr;
+        currentTab = 'timeline';
+        render();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function renderQuickPills() {
+    const dock = document.getElementById('floatingDock');
+    dock.style.display = currentTab === 'timeline' ? 'block' : 'none';
+    const wrap = document.getElementById('quickPills');
+    wrap.innerHTML = '';
+    getQuickBtns().forEach(val => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'quick-btn';
+      b.textContent = val;
+      b.addEventListener('click', () => {
+        if (isInstantMode()) {
+          addMemo(val);
+        } else {
+          openComposer(val);
+        }
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  function buildTimelineRows(items) {
+    const list = document.createElement('div');
+    list.className = 'timeline-rows';
+    items.forEach(m => {
+      const wrap = document.createElement('div');
+      wrap.className = 'swipe-wrap';
+
+      const bgLeft = document.createElement('div');
+      bgLeft.className = 'swipe-bg left-hint';
+      bgLeft.textContent = '삭제';
+      const bgRight = document.createElement('div');
+      bgRight.className = 'swipe-bg right-hint';
+      bgRight.textContent = '수정';
+      wrap.appendChild(bgLeft);
+      wrap.appendChild(bgRight);
+
+      const row = document.createElement('div');
+      row.className = 'entry-row';
+
+      // Swipe gestures (left = delete, right = edit)
+      if (editingId !== m.id) {
+        let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
+        row.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          dx = 0;
+          tracking = true;
+          horizontal = null;
+        }, { passive: true });
+        row.addEventListener('touchmove', (e) => {
+          if (!tracking) return;
+          const cx = e.touches[0].clientX - startX;
+          const cy = e.touches[0].clientY - startY;
+          if (horizontal === null) {
+            if (Math.abs(cx) > 10 || Math.abs(cy) > 10) {
+              horizontal = Math.abs(cx) > Math.abs(cy);
+              if (horizontal) row.classList.add('swiping');
+            }
+          }
+          if (!horizontal) return;
+          dx = Math.max(-130, Math.min(130, cx));
+          row.style.transform = `translateX(${dx}px)`;
+          bgLeft.style.opacity = dx < -15 ? Math.min(1, Math.abs(dx) / 70) : 0;
+          bgRight.style.opacity = dx > 15 ? Math.min(1, dx / 70) : 0;
+        }, { passive: true });
+        const endSwipe = () => {
+          if (!tracking) return;
+          tracking = false;
+          row.classList.remove('swiping');
+          row.style.transform = '';
+          bgLeft.style.opacity = 0;
+          bgRight.style.opacity = 0;
+          if (horizontal && dx <= -75) {
+            deleteMemo(m.id, true);
+          } else if (horizontal && dx >= 75) {
+            editingId = m.id;
+            activeMemoId = null;
+            confirmDeleteId = null;
+            render();
+          }
+        };
+        row.addEventListener('touchend', endSwipe);
+        row.addEventListener('touchcancel', endSwipe);
+      }
+
+      const pill = document.createElement('span');
+      pill.className = 'time-pill';
+      pill.textContent = m.time;
+      row.appendChild(pill);
+
+      const card = document.createElement('div');
+      const isNum = /^[0-9]+(\.[0-9]+)?$/.test(m.text.trim());
+      card.className = 'bubble-card' + (isNum && editingId !== m.id ? ' num-only' : '');
+
+      if (editingId === m.id) {
+        const box = document.createElement('div');
+        box.className = 'edit-box';
+        const er = document.createElement('div');
+        er.className = 'edit-row';
+        const dInp = document.createElement('input');
+        dInp.type = 'date';
+        dInp.value = m.date;
+        const tInp = document.createElement('input');
+        tInp.type = 'time';
+        tInp.value = m.time;
+        er.appendChild(dInp);
+        er.appendChild(tInp);
+        box.appendChild(er);
+
+        const ta = document.createElement('textarea');
+        ta.value = m.text;
+        box.appendChild(ta);
+
+        const br = document.createElement('div');
+        br.className = 'edit-row';
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'btn-primary';
+        sb.style.padding = '6px 12px';
+        sb.textContent = '저장';
+        sb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (ta.value.trim() || (m.photos && m.photos.length)) updateMemo(m.id, dInp.value, tInp.value, ta.value);
+        });
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = 'btn-ghost';
+        cb.textContent = '취소';
+        cb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          editingId = null;
+          render();
+        });
+        br.appendChild(sb);
+        br.appendChild(cb);
+        box.appendChild(br);
+        card.appendChild(box);
+      } else {
+        if (m.text) {
+          const body = document.createElement('div');
+          body.innerHTML = formatBody(m.text);
+          card.appendChild(body);
+        }
+        if (Array.isArray(m.photos) && m.photos.length) {
+          const pWrap = document.createElement('div');
+          pWrap.className = 'memo-photos';
+          m.photos.forEach(src => {
+            const im = document.createElement('img');
+            im.className = 'memo-photo-thumb';
+            im.src = src;
+            im.alt = '첨부 사진';
+            im.addEventListener('click', (e) => {
+              e.stopPropagation();
+              document.getElementById('lightboxImg').src = src;
+              document.getElementById('lightbox').classList.add('open');
+            });
+            pWrap.appendChild(im);
+          });
+          card.appendChild(pWrap);
+        }
+
+        if (activeMemoId === m.id) {
+          const acts = document.createElement('div');
+          acts.className = 'entry-actions';
+          if (confirmDeleteId === m.id) {
+            const yb = document.createElement('button');
+            yb.type = 'button';
+            yb.className = 'act-btn danger';
+            yb.textContent = '삭제 확인';
+            yb.addEventListener('click', (e) => { e.stopPropagation(); deleteMemo(m.id); });
+            const nb = document.createElement('button');
+            nb.type = 'button';
+            nb.className = 'act-btn';
+            nb.textContent = '취소';
+            nb.addEventListener('click', (e) => { e.stopPropagation(); confirmDeleteId = null; render(); });
+            acts.appendChild(yb);
+            acts.appendChild(nb);
+          } else {
+            const eb = document.createElement('button');
+            eb.type = 'button';
+            eb.className = 'act-btn';
+            eb.textContent = '수정';
+            eb.addEventListener('click', (e) => { e.stopPropagation(); editingId = m.id; render(); });
+            const db = document.createElement('button');
+            db.type = 'button';
+            db.className = 'act-btn danger';
+            db.textContent = '삭제';
+            db.addEventListener('click', (e) => { e.stopPropagation(); confirmDeleteId = m.id; render(); });
+            acts.appendChild(eb);
+            acts.appendChild(db);
+          }
+          card.appendChild(acts);
+        }
+
+        card.addEventListener('click', () => {
+          activeMemoId = activeMemoId === m.id ? null : m.id;
+          confirmDeleteId = null;
+          render();
+        });
+      }
+
+      row.appendChild(card);
+      wrap.appendChild(row);
+      list.appendChild(wrap);
+    });
+    return list;
+  }
+
+  function renderMain(allMemos) {
+    const main = document.getElementById('mainContent');
+    main.innerHTML = '';
+
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === currentTab);
+    });
+
+    if (currentTab === 'timeline') {
+      const dayItems = allMemos.filter(m => m.date === selectedDate);
+      if (!dayItems.length) {
+        main.innerHTML = `<div class="empty-box">${formatHeaderDate(selectedDate)} 기록이 아직 없어요.<br>아래 <b>1</b> · <b>2</b>나 <b>+</b> 버튼을 눌러 남겨 보세요!</div>`;
+        return;
+      }
+      main.appendChild(buildTimelineRows(dayItems));
+      return;
+    }
+
+    if (currentTab === 'tags') {
+      const tagMap = new Map();
+      allMemos.forEach(m => {
+        const matches = m.text.match(/#[^\s#]+/g) || [];
+        matches.forEach(t => tagMap.set(t, (tagMap.get(t) || 0) + 1));
+      });
+      const card = document.createElement('div');
+      card.className = 'panel-card';
+      card.innerHTML = '<div class="panel-title">태그 모아보기</div>';
+      if (!tagMap.size) {
+        card.innerHTML += '<div style="color:var(--text-muted);font-size:13px;">메모에 #태그를 넣으면 여기에 모여요.</div>';
+      } else {
+        const cloud = document.createElement('div');
+        cloud.className = 'tag-cloud';
+        tagMap.forEach((cnt, tag) => {
+          const p = document.createElement('button');
+          p.type = 'button';
+          p.className = 'tag-pill';
+          p.textContent = `${tag} (${cnt})`;
+          p.addEventListener('click', () => { selectedTag = selectedTag === tag ? null : tag; render(); });
+          cloud.appendChild(p);
+        });
+        card.appendChild(cloud);
+      }
+      main.appendChild(card);
+
+      if (selectedTag) {
+        const matched = allMemos.filter(m => m.text.includes(selectedTag));
+        main.appendChild(buildTimelineRows(matched));
+      }
+      return;
+    }
+
+    if (currentTab === 'search') {
+      const card = document.createElement('div');
+      card.className = 'panel-card';
+      const inp = document.createElement('input');
+      inp.type = 'search';
+      inp.className = 'search-inp';
+      inp.placeholder = '메모 내용, #태그, 숫자 검색...';
+      inp.value = searchQuery;
+      inp.addEventListener('input', (e) => { searchQuery = e.target.value; renderSearchResults(allMemos); });
+      card.appendChild(inp);
+      main.appendChild(card);
+
+      const resWrap = document.createElement('div');
+      resWrap.id = 'searchResWrap';
+      main.appendChild(resWrap);
+      renderSearchResults(allMemos);
+      return;
+    }
+
+    if (currentTab === 'settings') {
+      const card1 = document.createElement('div');
+      card1.className = 'panel-card';
+      card1.innerHTML = '<div class="panel-title">빠른 숫자 버튼 편집</div>';
+
+      const listWrap = document.createElement('div');
+      listWrap.className = 'btn-list-edit';
+      getQuickBtns().forEach((val, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'chip-rem';
+        if (editingQuickIdx === idx) {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = val;
+          const ok = document.createElement('button');
+          ok.type = 'button';
+          ok.textContent = '저장';
+          ok.addEventListener('click', () => {
+            const nv = inp.value.trim();
+            if (nv) {
+              const next = getQuickBtns();
+              next[idx] = nv;
+              saveQuickBtns(next);
+            }
+            editingQuickIdx = null;
+            render();
+          });
+          chip.appendChild(inp);
+          chip.appendChild(ok);
+        } else {
+          const lbl = document.createElement('span');
+          lbl.textContent = val;
+          lbl.style.cursor = 'pointer';
+          lbl.addEventListener('click', () => { editingQuickIdx = idx; render(); });
+          const eb = document.createElement('button');
+          eb.type = 'button';
+          eb.textContent = '✎';
+          eb.addEventListener('click', () => { editingQuickIdx = idx; render(); });
+          const xb = document.createElement('button');
+          xb.type = 'button';
+          xb.textContent = '×';
+          xb.addEventListener('click', () => {
+            const next = getQuickBtns().filter((_, i) => i !== idx);
+            saveQuickBtns(next.length ? next : ['1', '2']);
+            editingQuickIdx = null;
+            render();
+          });
+          chip.appendChild(lbl);
+          chip.appendChild(eb);
+          chip.appendChild(xb);
+        }
+        listWrap.appendChild(chip);
+      });
+      card1.appendChild(listWrap);
+
+      const addRow = document.createElement('div');
+      addRow.className = 'add-btn-row';
+      const newInp = document.createElement('input');
+      newInp.type = 'text';
+      newInp.placeholder = '추가할 숫자나 짧은 문구';
+      const addB = document.createElement('button');
+      addB.type = 'button';
+      addB.className = 'btn-primary';
+      addB.style.padding = '8px 14px';
+      addB.textContent = '추가';
+      addB.addEventListener('click', () => {
+        const v = newInp.value.trim();
+        if (!v) return;
+        const next = getQuickBtns();
+        if (!next.includes(v)) { next.push(v); saveQuickBtns(next); }
+        render();
+      });
+      addRow.appendChild(newInp);
+      addRow.appendChild(addB);
+      card1.appendChild(addRow);
+      main.appendChild(card1);
+
+      const card2 = document.createElement('div');
+      card2.className = 'panel-card';
+      const label = document.createElement('label');
+      label.className = 'toggle-row';
+      label.innerHTML = '<span>빠른 버튼 누르면 바로 타임라인에 등록<br><small style="color:var(--text-muted)">끄면 입력창에 숫자만 채워져요</small></span>';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = isInstantMode();
+      chk.addEventListener('change', (e) => setInstantMode(e.target.checked));
+      label.appendChild(chk);
+      card2.appendChild(label);
+      main.appendChild(card2);
+
+      const card3 = document.createElement('div');
+      card3.className = 'panel-card';
+      card3.innerHTML = '<div class="panel-title">데이터 백업 및 불러오기</div>';
+      const bRow = document.createElement('div');
+      bRow.className = 'backup-row';
+
+      const dlBtn = document.createElement('a');
+      dlBtn.className = 'backup-btn';
+      dlBtn.download = 'timeline-memo.txt';
+      dlBtn.href = document.getElementById('exportBtn').href || '#';
+      dlBtn.textContent = '텍스트 (.txt)';
+      bRow.appendChild(dlBtn);
+
+      const jsonBlob = new Blob([JSON.stringify(allMemos)], { type: 'application/json;charset=utf-8' });
+      const jsonUrl = URL.createObjectURL(jsonBlob);
+      const dlJsonBtn = document.createElement('a');
+      dlJsonBtn.className = 'backup-btn';
+      dlJsonBtn.download = 'timeline-memo-backup.json';
+      dlJsonBtn.href = jsonUrl;
+      dlJsonBtn.textContent = '사진 포함 (.json)';
+      bRow.appendChild(dlJsonBtn);
+
+      const fileInp = document.createElement('input');
+      fileInp.type = 'file';
+      fileInp.accept = '.txt,.json,text/plain,application/json';
+      fileInp.style.display = 'none';
+      fileInp.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => importMemosFromText(String(reader.result || ''));
+        reader.readAsText(file, 'UTF-8');
+        fileInp.value = '';
+      });
+
+      const impBtn = document.createElement('button');
+      impBtn.type = 'button';
+      impBtn.className = 'backup-btn';
+      impBtn.textContent = '백업 불러오기';
+      impBtn.addEventListener('click', () => fileInp.click());
+      bRow.appendChild(impBtn);
+      bRow.appendChild(fileInp);
+      card3.appendChild(bRow);
+      main.appendChild(card3);
+    }
+  }
+
+  function renderSearchResults(allMemos) {
+    const wrap = document.getElementById('searchResWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return;
+    const matched = allMemos.filter(m => m.text.toLowerCase().includes(q) || m.date.includes(q));
+    if (!matched.length) {
+      wrap.innerHTML = '<div class="empty-box">일치하는 메모가 없어요.</div>';
+      return;
+    }
+    wrap.appendChild(buildTimelineRows(matched));
+  }
+
+  function updateExport(allMemos) {
+    const lines = allMemos.map(m => `[${m.date} ${m.time}] ${m.text}`);
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const btn = document.getElementById('exportBtn');
+    if (btn.dataset.url) URL.revokeObjectURL(btn.dataset.url);
+    const url = URL.createObjectURL(blob);
+    btn.dataset.url = url;
+    btn.href = url;
+  }
+
+  function render() {
+    const allMemos = loadMemos();
+    renderCalendar(allMemos);
+    renderMain(allMemos);
+    renderQuickPills();
+    updateExport(allMemos);
+  }
+
+  function renderComposerPhotos() {
+    const wrap = document.getElementById('composerPhotos');
+    wrap.innerHTML = '';
+    pendingPhotos.forEach((src, idx) => {
+      const box = document.createElement('div');
+      box.className = 'composer-photo-item';
+      const im = document.createElement('img');
+      im.src = src;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.addEventListener('click', () => {
+        pendingPhotos.splice(idx, 1);
+        renderComposerPhotos();
+      });
+      box.appendChild(im);
+      box.appendChild(rm);
+      wrap.appendChild(box);
+    });
+  }
+
+  function openComposer(prefill = '') {
+    document.getElementById('composerTimeLabel').textContent = `${formatHeaderDate(selectedDate)} · ${timeStr()}`;
+    const inp = document.getElementById('memoInput');
+    inp.value = prefill;
+    pendingPhotos = [];
+    renderComposerPhotos();
+    document.getElementById('composerSheet').classList.add('open');
+    setTimeout(() => inp.focus(), 50);
+  }
+  function closeComposer() {
+    document.getElementById('composerSheet').classList.remove('open');
+  }
+
+  document.getElementById('dateTitleBtn').addEventListener('click', () => {
+    monthExpanded = !monthExpanded;
+    render();
+  });
+  document.getElementById('monthToggleBtn').addEventListener('click', () => {
+    monthExpanded = !monthExpanded;
+    render();
+  });
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    selectedDate = todayStr();
+    currentTab = 'timeline';
+    render();
+  });
+  document.getElementById('prevPeriodBtn').addEventListener('click', () => {
+    const dt = parseDate(selectedDate);
+    dt.setMonth(dt.getMonth() - 1);
+    selectedDate = todayStr(dt);
+    render();
+  });
+  document.getElementById('nextPeriodBtn').addEventListener('click', () => {
+    const dt = parseDate(selectedDate);
+    dt.setMonth(dt.getMonth() + 1);
+    selectedDate = todayStr(dt);
+    render();
+  });
+
+  document.getElementById('pickPhotoBtn').addEventListener('click', () => {
+    document.getElementById('photoInput').click();
+  });
+  document.getElementById('photoInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) {
+      const dataUrl = await compressImage(f);
+      if (dataUrl) pendingPhotos.push(dataUrl);
+    }
+    e.target.value = '';
+    renderComposerPhotos();
+  });
+  document.getElementById('lightbox').addEventListener('click', () => {
+    document.getElementById('lightbox').classList.remove('open');
+  });
+
+  document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
+  document.getElementById('closeSheetBtn').addEventListener('click', closeComposer);
+  document.getElementById('composerSheet').addEventListener('click', (e) => {
+    if (e.target.id === 'composerSheet') closeComposer();
+  });
+  document.getElementById('saveMemoBtn').addEventListener('click', () => {
+    const inp = document.getElementById('memoInput');
+    if (inp.value.trim() || pendingPhotos.length) {
+      addMemo(inp.value, pendingPhotos);
+      inp.value = '';
+      pendingPhotos = [];
+      renderComposerPhotos();
+      closeComposer();
+    }
+  });
+  document.getElementById('memoInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('saveMemoBtn').click();
+    }
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      currentTab = b.dataset.tab;
+      render();
+    });
+  });
+
+  document.getElementById('toastUndoBtn').addEventListener('click', () => {
+    if (!lastDeletedMemo) return;
+    localStorage.setItem(MEMO_PREFIX + lastDeletedMemo.id, JSON.stringify(lastDeletedMemo));
+    lastDeletedMemo = null;
+    document.getElementById('toastBar').classList.remove('open');
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
