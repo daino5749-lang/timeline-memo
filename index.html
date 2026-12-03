@@ -2102,7 +2102,7 @@
     });
   }
 
-  function buildTimelineRows(items) {
+  function buildTimelineRows(items, isSearch = false) {
     const list = document.createElement('div');
     list.className = 'timeline-rows';
     dragCurrentIds = items.map(x => x.id);
@@ -2135,7 +2135,7 @@
       row.className = 'entry-row';
 
       // Swipe anywhere on the memo row (left = delete, right = edit)
-      if (editingId !== m.id && editingTimeId !== m.id) {
+      if (!isSearch && editingId !== m.id && editingTimeId !== m.id) {
         let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
         row.addEventListener('touchstart', (e) => {
           if (e.touches.length !== 1) { tracking = false; return; }
@@ -2203,10 +2203,15 @@
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'time-pill';
-        pill.textContent = m.time;
-        pill.title = '눌러서 시간 수정';
+        pill.textContent = isSearch ? `${m.date.slice(5).replace('-', '.')} ${m.time}` : m.time;
+        pill.title = isSearch ? '이 날짜 메모로 이동' : '눌러서 시간 수정';
         pill.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (isSearch) {
+            selectedDate = m.date;
+            switchTab('timeline');
+            return;
+          }
           editingTimeId = m.id;
           editingId = null;
           activeMemoId = null;
@@ -2324,6 +2329,7 @@
 
         let lpTimer = null, lpTriggered = false, startY = 0, didDrag = false;
         row.addEventListener('touchstart', (e) => {
+          if (isSearch) return;
           if (e.target && e.target.closest && e.target.closest('.time-pill')) return;
           startY = e.touches[0].clientY;
           lpTriggered = false;
@@ -2399,6 +2405,11 @@
               else calcSelected.set(m.id, 1);
               render();
             }, 240);
+            return;
+          }
+          if (isSearch) {
+            selectedDate = m.date;
+            switchTab('timeline');
             return;
           }
           if (e.target && e.target.closest && e.target.closest('.bubble-card')) {
@@ -3303,7 +3314,7 @@
       wrap.innerHTML = '<div class="empty-box">일치하는 메모가 없어요.</div>';
       return;
     }
-    wrap.appendChild(buildTimelineRows(matched));
+    wrap.appendChild(buildTimelineRows(matched, true));
   }
 
   function updateExport(allMemos) {
@@ -3529,6 +3540,10 @@
     const oldIdx = TAB_ORDER.indexOf(currentTab);
     const newIdx = TAB_ORDER.indexOf(nextTab);
     currentTab = nextTab;
+    if (currentTab !== 'timeline') {
+      calcMode = false;
+      calcSelected.clear();
+    }
     updateTabIndicator();
     const mainEl = document.getElementById('mainContent');
     mainEl.classList.remove('slide-next', 'slide-prev');
