@@ -4807,17 +4807,120 @@
       if (!activeLetterId) return;
       const targetId = activeLetterId;
       const paperEl = document.getElementById('emoLetterPaperEl');
-      if (paperEl) paperEl.classList.add('emo-burn-anim');
+      const canvas = document.getElementById('emoLetterFireCanvas');
       const binBall = ballsWrap.querySelector(`.emo-ball-btn[data-emo-id="${targetId}"]`);
       if (binBall) binBall.classList.add('emo-burn-anim');
-      playFireEffect(() => {
-        if (paperEl) paperEl.classList.remove('emo-burn-anim');
-        if (binBall) binBall.classList.remove('emo-burn-anim');
+      if (!paperEl || !canvas) {
         saveEmos(loadEmos().filter(x => x.id !== targetId));
         activeLetterId = null;
         letterModal.classList.remove('open');
         renderBin();
-      }, 'emoLetterFireCanvas');
+        return;
+      }
+      const pRect = paperEl.getBoundingClientRect();
+      const mRect = letterModal.getBoundingClientRect();
+      canvas.width = mRect.width || window.innerWidth;
+      canvas.height = mRect.height || window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      const flames = [];
+      const sparks = [];
+      let progress = 0; // 0 (bottom) -> 1 (top)
+      function step() {
+        progress += 0.014;
+        const pct = Math.min(1.15, progress);
+        const edgePct = Math.max(-10, 100 - pct * 112);
+        // Apply realistic charred edge + transparency mask from bottom to top
+        const maskVal = `linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) ${Math.max(0, edgePct)}%, rgba(0,0,0,0) ${Math.max(0, edgePct + 6)}%)`;
+        paperEl.style.webkitMaskImage = maskVal;
+        paperEl.style.maskImage = maskVal;
+        const burnLineY = (pRect.top - mRect.top) + pRect.height * Math.max(0, Math.min(1, 1 - pct));
+        const leftX = pRect.left - mRect.left;
+        // Charred ember glow overlay on paper at burn line
+        paperEl.style.boxShadow = `inset 0 -${Math.round(pct * pRect.height * 0.15)}px 28px rgba(40,14,4,0.85), 0 18px 36px rgba(0,0,0,0.48)`;
+
+        if (pct <= 1.02) {
+          for (let i = 0; i < 6; i++) {
+            flames.push({
+              x: leftX + Math.random() * pRect.width,
+              y: burnLineY + (Math.random() - 0.5) * 14,
+              vx: (Math.random() - 0.5) * 2.4,
+              vy: -(2.8 + Math.random() * 5.2),
+              r: 12 + Math.random() * 24,
+              life: 1,
+              decay: 0.024 + Math.random() * 0.02,
+              hue: 8 + Math.random() * 32
+            });
+          }
+          for (let i = 0; i < 3; i++) {
+            sparks.push({
+              x: leftX + Math.random() * pRect.width,
+              y: burnLineY,
+              vx: (Math.random() - 0.5) * 3.8,
+              vy: -(4.2 + Math.random() * 6.5),
+              r: 1.5 + Math.random() * 2.5,
+              life: 1,
+              decay: 0.018 + Math.random() * 0.015
+            });
+          }
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Draw glowing charred edge line across the paper width
+        if (pct <= 1.02) {
+          const lineGrad = ctx.createLinearGradient(0, burnLineY - 12, 0, burnLineY + 12);
+          lineGrad.addColorStop(0, 'rgba(255, 160, 40, 0)');
+          lineGrad.addColorStop(0.4, 'rgba(255, 100, 15, 0.85)');
+          lineGrad.addColorStop(0.65, 'rgba(35, 18, 8, 0.92)');
+          lineGrad.addColorStop(1, 'rgba(20, 10, 4, 0)');
+          ctx.fillStyle = lineGrad;
+          ctx.fillRect(leftX, burnLineY - 12, pRect.width, 24);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        let alive = false;
+        flames.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.r *= 0.985;
+          p.life -= p.decay;
+          const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, Math.max(2, p.r));
+          grad.addColorStop(0, `hsla(${p.hue + 26}, 100%, 76%, ${Math.max(0, p.life * 0.88)})`);
+          grad.addColorStop(0.45, `hsla(${p.hue + 6}, 100%, 52%, ${Math.max(0, p.life * 0.65)})`);
+          grad.addColorStop(1, 'hsla(4, 100%, 30%, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(2, p.r), 0, Math.PI * 2);
+          ctx.fill();
+        });
+        sparks.forEach(s => {
+          if (s.life <= 0) return;
+          alive = true;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.life -= s.decay;
+          ctx.fillStyle = `rgba(255, 225, 120, ${Math.max(0, s.life)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalCompositeOperation = 'source-over';
+
+        if (pct < 1.12 || alive) {
+          requestAnimationFrame(step);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          paperEl.style.webkitMaskImage = '';
+          paperEl.style.maskImage = '';
+          paperEl.style.boxShadow = '';
+          if (binBall) binBall.classList.remove('emo-burn-anim');
+          saveEmos(loadEmos().filter(x => x.id !== targetId));
+          activeLetterId = null;
+          letterModal.classList.remove('open');
+          renderBin();
+        }
+      }
+      requestAnimationFrame(step);
     });
 
     document.getElementById('emoBurnAllBtn').addEventListener('click', () => {
