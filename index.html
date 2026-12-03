@@ -791,6 +791,101 @@
   }
   .emo-paper-btn:active { transform: scale(0.9); }
   .emo-paper-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+  /* App-in-App: Emotion Trash Overlay */
+  .emo-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    background: #272729;
+    color: #f0f0f2;
+    display: none;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .emo-overlay.open { display: flex; animation: emoSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes emoSlideIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .emo-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .emo-icon-btn {
+    width: 36px; height: 36px; border: none; background: transparent; color: #e4e4e7;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; border-radius: 50%;
+  }
+  .emo-icon-btn:active { background: rgba(255,255,255,0.1); }
+  .emo-date-line {
+    display: flex; align-items: center; gap: 14px; padding: 6px 24px 14px; color: #b8b8be; font-size: 13px;
+  }
+  .emo-date-line::before, .emo-date-line::after {
+    content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.22);
+  }
+  .emo-write-area {
+    flex: 1; padding: 4px 24px 96px; display: flex; flex-direction: column;
+  }
+  .emo-write-input {
+    width: 100%; flex: 1; border: none; outline: none; resize: none; background: transparent;
+    color: #f4f4f6; font-family: inherit; font-size: 16px !important; line-height: 1.65;
+  }
+  .emo-write-input::placeholder { color: #7a7a82; }
+  .emo-fab {
+    position: absolute; right: 22px; bottom: calc(28px + env(safe-area-inset-bottom));
+    width: 54px; height: 54px; border-radius: 50%; border: none;
+    background: #a8a8ae; color: #1c1c1e; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform 0.14s;
+  }
+  .emo-fab:active { transform: scale(0.92); }
+  .emo-bin-area {
+    flex: 1; position: relative; overflow-y: auto; padding: 8px 20px 100px;
+  }
+  .emo-bin-hint { text-align: center; font-size: 12.5px; color: #8c8c94; margin-bottom: 18px; }
+  .emo-balls-wrap {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px 22px; padding: 10px 8px;
+  }
+  .emo-ball-btn {
+    border: none; background: transparent; padding: 4px; cursor: pointer;
+    transition: transform 0.18s; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45));
+  }
+  .emo-ball-btn:active { transform: scale(0.9); }
+  .emo-letter-backdrop {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.58); z-index: 10;
+    display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .emo-letter-backdrop.open { display: flex; }
+  .emo-letter-paper {
+    width: 100%; max-width: 340px; min-height: 360px; max-height: 72vh; overflow-y: auto;
+    padding: 24px 22px 20px; position: relative; color: #242428;
+    background-color: #e4e6eb;
+    background-image:
+      linear-gradient(135deg, rgba(255,255,255,0.55) 25%, transparent 25%),
+      linear-gradient(225deg, rgba(0,0,0,0.06) 25%, transparent 25%),
+      linear-gradient(45deg, rgba(255,255,255,0.45) 25%, transparent 25%),
+      linear-gradient(315deg, rgba(0,0,0,0.05) 25%, #e4e6eb 25%);
+    background-size: 64px 64px;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.55);
+    border-radius: 3px;
+    display: flex; flex-direction: column;
+  }
+  .emo-letter-close {
+    position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
+    border: none; background: transparent; color: #2c2c32; font-size: 20px; cursor: pointer;
+  }
+  .emo-letter-time { font-size: 12.5px; color: #666670; margin-bottom: 16px; }
+  .emo-letter-text { font-size: 15px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; flex: 1; }
+  .emo-modal-backdrop {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.62); z-index: 20;
+    display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .emo-modal-backdrop.open { display: flex; }
+  .emo-modal-box {
+    width: 100%; max-width: 310px; background: #2f2f32; border-radius: 18px; padding: 20px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  }
   .fab-add {
     pointer-events: auto;
     width: 40px;
@@ -1362,6 +1457,64 @@
     <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 9px;">해제</button>
     <button class="btn-ghost" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 9px;">닫기</button>
     <button class="btn-primary" id="calcSaveBtn" type="button" style="font-size:12px;padding:6px 13px;">입력</button>
+  </div>
+</div>
+
+<div class="emo-overlay" id="emoAppOverlay">
+  <!-- View 1: Write -->
+  <div id="emoWriteView" style="display:flex;flex-direction:column;flex:1;position:relative;">
+    <div class="emo-topbar">
+      <button class="emo-icon-btn" id="emoCloseBtn" type="button" title="Memo로 돌아가기">✕</button>
+      <span>감정 쓰레기통</span>
+      <button class="emo-icon-btn" id="emoGoBinBtn" type="button" title="쓰레기통 보기">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      </button>
+    </div>
+    <div class="emo-date-line" id="emoTodayLine">2026.12.03</div>
+    <div class="emo-write-area">
+      <textarea class="emo-write-input" id="emoTextInput" placeholder="쌓여있던 감정들은&#10;여기에 마구마구 뱉어내도 괜찮아요"></textarea>
+    </div>
+    <button class="emo-fab" id="emoThrowBtn" type="button" title="구겨서 버리기">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+    </button>
+  </div>
+
+  <!-- View 2: Crumpled Papers Bin -->
+  <div id="emoBinView" style="display:none;flex-direction:column;flex:1;position:relative;">
+    <div class="emo-topbar">
+      <button class="emo-icon-btn" id="emoBackWriteBtn" type="button" title="작성 화면으로">‹</button>
+      <span>쓰레기통</span>
+      <button class="emo-icon-btn" id="emoCloseBtn2" type="button" title="Memo로 돌아가기">✕</button>
+    </div>
+    <div class="emo-bin-area">
+      <div class="emo-bin-hint">종이를 누르면 버린 감정을 다시 볼 수 있어요.</div>
+      <div class="emo-balls-wrap" id="emoBallsWrap"></div>
+    </div>
+    <button class="emo-fab" id="emoBurnAllBtn" type="button" title="모두 태우기" style="font-size:24px;">🔥</button>
+  </div>
+
+  <!-- Crumpled Paper Letter Viewer -->
+  <div class="emo-letter-backdrop" id="emoLetterModal">
+    <div class="emo-letter-paper">
+      <button class="emo-letter-close" id="emoLetterCloseBtn" type="button">✕</button>
+      <div class="emo-letter-time" id="emoLetterTime"></div>
+      <div class="emo-letter-text" id="emoLetterText"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+        <button type="button" id="emoBurnOneBtn" style="border:none;border-radius:10px;padding:7px 12px;background:rgba(217,83,111,0.14);color:#c23b56;font-size:12.5px;font-weight:700;cursor:pointer;">이 종이만 태우기 🔥</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Burn Confirm Modal -->
+  <div class="emo-modal-backdrop" id="emoBurnConfirmModal">
+    <div class="emo-modal-box">
+      <div style="font-size:15.5px;font-weight:700;color:#fff;margin-bottom:6px;">감정 쓰레기통을 태울까요?</div>
+      <div style="font-size:13px;color:#a5a5ad;margin-bottom:18px;">데이터는 삭제된 후 복구할 수 없어요.</div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" id="emoBurnCancelBtn" style="flex:1;padding:11px;border-radius:12px;border:none;background:#fff;color:#1c1c1e;font-size:14px;font-weight:700;cursor:pointer;">취소</button>
+        <button type="button" id="emoBurnOkBtn" style="flex:1;padding:11px;border-radius:12px;border:none;background:#f04452;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">태우기</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -3405,146 +3558,18 @@
       function loadEmos() {
         try { const arr = JSON.parse(localStorage.getItem(EMO_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch { return []; }
       }
-      function saveEmos(arr) {
-        try { localStorage.setItem(EMO_KEY, JSON.stringify(arr)); } catch {}
-      }
       const emos = loadEmos();
       const emoCard = document.createElement('div');
       emoCard.className = 'panel-card';
-      const emoHead = document.createElement('div');
-      emoHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
-      const emoTitle = document.createElement('div');
-      emoTitle.className = 'panel-title';
-      emoTitle.style.marginBottom = '0';
-      emoTitle.textContent = `🔥 감정 쓰레기통 (${emos.length})`;
-      emoHead.appendChild(emoTitle);
-      if (emos.length) {
-        const burnAllBtn = document.createElement('button');
-        burnAllBtn.type = 'button';
-        burnAllBtn.className = 'act-btn danger';
-        burnAllBtn.textContent = '전체 태우기 🔥';
-        burnAllBtn.addEventListener('click', () => {
-          const modal = document.getElementById('confirmModal');
-          document.getElementById('confirmTitle').textContent = '구겨진 생각들을 모두 태울까요?';
-          document.getElementById('confirmDesc').textContent = `${emos.length}개의 감정 메모가 완전히 사라져요.`;
-          modal.classList.add('open');
-          const okBtn = document.getElementById('confirmOkBtn');
-          const cancelBtn = document.getElementById('confirmCancelBtn');
-          okBtn.textContent = '태우기 🔥';
-          const close = () => { modal.classList.remove('open'); okBtn.textContent = '비우기'; };
-          okBtn.onclick = () => {
-            close();
-            saveEmos([]);
-            window._activeEmoId = null;
-            render();
-            showToast('모두 태워서 날려 보냈어요 🔥');
-          };
-          cancelBtn.onclick = close;
-          modal.onclick = (ev) => { if (ev.target === modal) close(); };
-        });
-        emoHead.appendChild(burnAllBtn);
-      }
-      emoCard.appendChild(emoHead);
-
-      const emoInp = document.createElement('textarea');
-      emoInp.rows = 2;
-      emoInp.placeholder = '털어놓고 싶은 잡다한 생각이나 감정을 적어 보세요...';
-      emoInp.style.cssText = 'width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:16px !important;resize:none;outline:none;box-sizing:border-box;';
-      const emoBtnRow = document.createElement('div');
-      emoBtnRow.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin-top:6px;margin-bottom:10px;';
-      const crumpleBtn = document.createElement('button');
-      crumpleBtn.type = 'button';
-      crumpleBtn.className = 'btn-primary';
-      crumpleBtn.style.cssText = 'padding:7px 14px;font-size:13px;';
-      crumpleBtn.textContent = '구겨 넣기 🗞️';
-      crumpleBtn.addEventListener('click', () => {
-        const txt = emoInp.value.trim();
-        if (!txt) return;
-        const now = new Date();
-        const item = {
-          id: 'emo_' + Date.now(),
-          text: txt,
-          time: `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
-        };
-        emoInp.classList.add('emo-crumple-anim');
-        setTimeout(() => {
-          const next = [item, ...loadEmos()];
-          saveEmos(next);
-          render();
-          showToast('구겨서 쓰레기통에 넣었어요 🗞️');
-        }, 420);
-      });
-      const instantBurnBtn = document.createElement('button');
-      instantBurnBtn.type = 'button';
-      instantBurnBtn.className = 'act-btn danger';
-      instantBurnBtn.style.cssText = 'padding:7px 12px;font-size:13px;';
-      instantBurnBtn.textContent = '바로 태우기 🔥';
-      instantBurnBtn.addEventListener('click', () => {
-        if (!emoInp.value.trim()) return;
-        emoInp.classList.add('emo-burn-anim');
-        setTimeout(() => {
-          emoInp.value = '';
-          emoInp.classList.remove('emo-burn-anim');
-          showToast('연기처럼 태워 날렸어요 🔥');
-        }, 450);
-      });
-      emoBtnRow.appendChild(instantBurnBtn);
-      emoBtnRow.appendChild(crumpleBtn);
-      emoCard.appendChild(emoInp);
-      emoCard.appendChild(emoBtnRow);
-
-      const basket = document.createElement('div');
-      basket.className = 'emo-basket';
-      if (!emos.length) {
-        const em = document.createElement('span');
-        em.style.cssText = 'font-size:12px;color:var(--text-muted);width:100%;text-align:center;';
-        em.textContent = '구겨 넣은 생각들이 이곳에 모여요 (탭하면 다시 볼 수 있어요)';
-        basket.appendChild(em);
-      } else {
-        emos.forEach(emItem => {
-          const pb = document.createElement('button');
-          pb.type = 'button';
-          pb.className = 'emo-paper-btn' + (window._activeEmoId === emItem.id ? ' active' : '');
-          pb.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l4-3 5 2 5-1-1 6 2 5-5 4-6-2-4 1 1-6z"/><path d="M9 9l4 3-2 4"/><path d="M14 8l2 4"/></svg><span style="font-size:10px;">${emItem.time}</span>`;
-          pb.addEventListener('click', () => {
-            window._activeEmoId = (window._activeEmoId === emItem.id) ? null : emItem.id;
-            render();
-          });
-          basket.appendChild(pb);
-        });
-      }
-      emoCard.appendChild(basket);
-
-      if (window._activeEmoId) {
-        const opened = emos.find(x => x.id === window._activeEmoId);
-        if (opened) {
-          const preview = document.createElement('div');
-          preview.style.cssText = 'margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);';
-          const pMeta = document.createElement('div');
-          pMeta.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:11.5px;color:var(--text-muted);';
-          pMeta.innerHTML = `<span>🗞️ ${opened.time}에 구겨 넣은 생각</span>`;
-          const burnOneBtn = document.createElement('button');
-          burnOneBtn.type = 'button';
-          burnOneBtn.className = 'act-btn danger';
-          burnOneBtn.textContent = '태워 없애기 🔥';
-          burnOneBtn.addEventListener('click', () => {
-            preview.classList.add('emo-burn-anim');
-            setTimeout(() => {
-              saveEmos(loadEmos().filter(x => x.id !== opened.id));
-              window._activeEmoId = null;
-              render();
-              showToast('깨끗이 태워 없앴어요 🔥');
-            }, 430);
-          });
-          pMeta.appendChild(burnOneBtn);
-          const pBody = document.createElement('div');
-          pBody.style.cssText = 'font-size:13.5px;color:var(--text);white-space:pre-wrap;line-height:1.5;word-break:break-word;';
-          pBody.textContent = opened.text;
-          preview.appendChild(pMeta);
-          preview.appendChild(pBody);
-          emoCard.appendChild(preview);
-        }
-      }
+      emoCard.style.cssText = 'display:flex;align-items:center;justify-content:space-between;cursor:pointer;';
+      emoCard.innerHTML = `
+        <div>
+          <div class="panel-title" style="margin-bottom:3px;">🔥 감정 쓰레기통</div>
+          <div style="font-size:12px;color:var(--text-muted);">잡다한 생각을 적어 구겨 넣고 태워 날려 보세요 (${emos.length}개)</div>
+        </div>
+        <button type="button" class="btn-primary" style="padding:8px 14px;font-size:13px;white-space:nowrap;">열기</button>
+      `;
+      emoCard.addEventListener('click', () => { if (window.openEmotionApp) window.openEmotionApp(); });
       main.appendChild(emoCard);
 
       const trashItems = loadTrash();
@@ -4455,6 +4480,132 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && rollupPastNumbers() > 0) render();
   });
+
+  // App-in-App: Emotion Trash Logic
+  (function initEmotionApp() {
+    const EMO_KEY = 'emo_trash_list';
+    const overlay = document.getElementById('emoAppOverlay');
+    const writeView = document.getElementById('emoWriteView');
+    const binView = document.getElementById('emoBinView');
+    const textInp = document.getElementById('emoTextInput');
+    const ballsWrap = document.getElementById('emoBallsWrap');
+    const letterModal = document.getElementById('emoLetterModal');
+    const burnConfirmModal = document.getElementById('emoBurnConfirmModal');
+    let activeLetterId = null;
+
+    function loadEmos() {
+      try { const a = JSON.parse(localStorage.getItem(EMO_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+    }
+    function saveEmos(arr) {
+      try { localStorage.setItem(EMO_KEY, JSON.stringify(arr)); } catch {}
+    }
+    function paperSvg(size, rot) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="transform:rotate(${rot}deg)">
+        <polygon points="48,6 76,16 92,42 84,74 58,92 26,86 8,58 16,24" fill="#c7cad1"/>
+        <polygon points="48,6 76,16 54,44 26,34" fill="#e2e5ec"/>
+        <polygon points="76,16 92,42 68,54 54,44" fill="#b4b8c2"/>
+        <polygon points="92,42 84,74 58,64 68,54" fill="#9ea3af"/>
+        <polygon points="84,74 58,92 46,68 58,64" fill="#8b909c"/>
+        <polygon points="58,92 26,86 38,58 46,68" fill="#a8acb8"/>
+        <polygon points="26,86 8,58 34,48 38,58" fill="#bfc3cd"/>
+        <polygon points="8,58 16,24 38,38 34,48" fill="#d4d7df"/>
+        <polygon points="16,24 48,6 54,44 38,38" fill="#eceef3"/>
+        <polygon points="38,38 54,44 46,68 34,48" fill="#b9bdc7"/>
+      </svg>`;
+    }
+    function renderBin() {
+      const list = loadEmos();
+      ballsWrap.innerHTML = '';
+      if (!list.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:#7a7a82;font-size:13px;padding:48px 0;text-align:center;';
+        empty.textContent = '쓰레기통이 비어 있어요';
+        ballsWrap.appendChild(empty);
+        return;
+      }
+      list.forEach((em, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'emo-ball-btn';
+        const size = 64 + ((idx * 17) % 24);
+        const rot = ((idx * 47) % 70) - 35;
+        btn.innerHTML = paperSvg(size, rot);
+        btn.addEventListener('click', () => {
+          activeLetterId = em.id;
+          document.getElementById('emoLetterTime').textContent = em.time;
+          document.getElementById('emoLetterText').textContent = em.text;
+          letterModal.classList.add('open');
+        });
+        ballsWrap.appendChild(btn);
+      });
+    }
+    function showWrite() {
+      const n = new Date();
+      document.getElementById('emoTodayLine').textContent = `${n.getFullYear()}.${String(n.getMonth()+1).padStart(2,'0')}.${String(n.getDate()).padStart(2,'0')}`;
+      writeView.style.display = 'flex';
+      binView.style.display = 'none';
+    }
+    function showBin() {
+      writeView.style.display = 'none';
+      binView.style.display = 'flex';
+      renderBin();
+    }
+    window.openEmotionApp = () => {
+      overlay.classList.add('open');
+      showWrite();
+    };
+    function closeEmotionApp() {
+      overlay.classList.remove('open');
+      letterModal.classList.remove('open');
+      burnConfirmModal.classList.remove('open');
+      render();
+    }
+    document.getElementById('emoCloseBtn').addEventListener('click', closeEmotionApp);
+    document.getElementById('emoCloseBtn2').addEventListener('click', closeEmotionApp);
+    document.getElementById('emoGoBinBtn').addEventListener('click', showBin);
+    document.getElementById('emoBackWriteBtn').addEventListener('click', showWrite);
+
+    document.getElementById('emoThrowBtn').addEventListener('click', () => {
+      const txt = textInp.value.trim();
+      if (!txt) { showBin(); return; }
+      const n = new Date();
+      const stamp = `${n.getFullYear()}.${String(n.getMonth()+1).padStart(2,'0')}.${String(n.getDate()).padStart(2,'0')} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+      textInp.classList.add('emo-crumple-anim');
+      setTimeout(() => {
+        saveEmos([{ id: 'emo_' + Date.now(), text: txt, time: stamp }, ...loadEmos()]);
+        textInp.value = '';
+        textInp.classList.remove('emo-crumple-anim');
+        showBin();
+      }, 420);
+    });
+
+    document.getElementById('emoLetterCloseBtn').addEventListener('click', () => letterModal.classList.remove('open'));
+    letterModal.addEventListener('click', (e) => { if (e.target === letterModal) letterModal.classList.remove('open'); });
+    document.getElementById('emoBurnOneBtn').addEventListener('click', () => {
+      if (!activeLetterId) return;
+      saveEmos(loadEmos().filter(x => x.id !== activeLetterId));
+      activeLetterId = null;
+      letterModal.classList.remove('open');
+      renderBin();
+    });
+
+    document.getElementById('emoBurnAllBtn').addEventListener('click', () => {
+      if (!loadEmos().length) return;
+      burnConfirmModal.classList.add('open');
+    });
+    document.getElementById('emoBurnCancelBtn').addEventListener('click', () => burnConfirmModal.classList.remove('open'));
+    burnConfirmModal.addEventListener('click', (e) => { if (e.target === burnConfirmModal) burnConfirmModal.classList.remove('open'); });
+    document.getElementById('emoBurnOkBtn').addEventListener('click', () => {
+      burnConfirmModal.classList.remove('open');
+      ballsWrap.classList.add('emo-burn-anim');
+      setTimeout(() => {
+        saveEmos([]);
+        ballsWrap.classList.remove('emo-burn-anim');
+        renderBin();
+      }, 450);
+    });
+  })();
+
   render();
 })();
 </script>
