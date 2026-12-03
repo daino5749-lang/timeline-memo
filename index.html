@@ -1020,7 +1020,11 @@
 <div class="app">
   <div class="top-chrome">
     <div class="top-bar">
-      <button class="date-title-btn" id="dateTitleBtn" type="button">12월 3일 (목)</button>
+      <div style="display:flex;align-items:center;gap:2px;">
+        <button class="cal-nav-btn" id="prevDayBtn" type="button" title="전날" style="font-size:15px;padding:4px 6px;">‹</button>
+        <button class="date-title-btn" id="dateTitleBtn" type="button">12월 3일 (목)</button>
+        <button class="cal-nav-btn" id="nextDayBtn" type="button" title="다음날" style="font-size:15px;padding:4px 6px;">›</button>
+      </div>
       <div class="top-icons">
         <button class="icon-btn" id="exportBtn" type="button" title="내보내기">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -1624,6 +1628,51 @@
 
       const row = document.createElement('div');
       row.className = 'entry-row';
+
+      // Swipe on bubble-card (left = delete, right = edit)
+      if (editingId !== m.id && editingTimeId !== m.id) {
+        let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
+        row.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1 || !e.target.closest('.bubble-card')) { tracking = false; return; }
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          dx = 0;
+          tracking = true;
+          horizontal = null;
+        }, { passive: true });
+        row.addEventListener('touchmove', (e) => {
+          if (!tracking) return;
+          const cx = e.touches[0].clientX - startX;
+          const cy = e.touches[0].clientY - startY;
+          if (horizontal === null && (Math.abs(cx) > 10 || Math.abs(cy) > 10)) {
+            horizontal = Math.abs(cx) > Math.abs(cy);
+            if (horizontal) row.classList.add('swiping');
+          }
+          if (!horizontal) return;
+          dx = Math.max(-130, Math.min(130, cx));
+          row.style.transform = `translateX(${dx}px)`;
+          bgLeft.style.opacity = dx < -15 ? Math.min(1, Math.abs(dx) / 70) : 0;
+          bgRight.style.opacity = dx > 15 ? Math.min(1, dx / 70) : 0;
+        }, { passive: true });
+        const endSwipe = () => {
+          if (!tracking) return;
+          tracking = false;
+          row.classList.remove('swiping');
+          row.style.transform = '';
+          bgLeft.style.opacity = 0;
+          bgRight.style.opacity = 0;
+          if (horizontal && dx <= -75) {
+            deleteMemo(m.id, true);
+          } else if (horizontal && dx >= 75) {
+            editingId = m.id;
+            activeMemoId = null;
+            confirmDeleteId = null;
+            render();
+          }
+        };
+        row.addEventListener('touchend', endSwipe, { passive: true });
+        row.addEventListener('touchcancel', endSwipe, { passive: true });
+      }
 
       if (editingTimeId === m.id) {
         const tBox = document.createElement('div');
@@ -2385,12 +2434,29 @@
     }
   }, { passive: true });
 
+  function moveDay(delta) {
+    const dt = parseDate(selectedDate);
+    dt.setDate(dt.getDate() + delta);
+    selectedDate = todayStr(dt);
+    activeMemoId = null;
+    editingId = null;
+    editingTimeId = null;
+    confirmDeleteId = null;
+    mainEl.classList.remove('slide-next', 'slide-prev');
+    render();
+    void mainEl.offsetWidth;
+    mainEl.classList.add(delta > 0 ? 'slide-next' : 'slide-prev');
+  }
+  document.getElementById('prevDayBtn').addEventListener('click', () => moveDay(-1));
+  document.getElementById('nextDayBtn').addEventListener('click', () => moveDay(1));
+
   // Timeline & Top-bar horizontal swipe (left = next day, right = prev day)
   const mainEl = document.getElementById('mainContent');
   const topChromeEl = document.querySelector('.top-chrome');
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   function onDayTouchStart(e) {
     if (currentTab !== 'timeline' || e.touches.length !== 1) { daySwipeAllowed = false; return; }
+    if (e.target.closest('.bubble-card')) { daySwipeAllowed = false; return; }
     dayStartX = e.touches[0].clientX;
     dayStartY = e.touches[0].clientY;
     dayDx = 0;
