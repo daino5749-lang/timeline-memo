@@ -1381,14 +1381,44 @@
     { id: 'glass', name: '리퀴드 글라스', value: 'radial-gradient(circle at 12% 10%, rgba(255, 206, 224, 0.55), transparent 45%), radial-gradient(circle at 88% 22%, rgba(215, 222, 255, 0.45), transparent 45%), radial-gradient(circle at 50% 85%, rgba(255, 232, 214, 0.5), transparent 50%), #f3eef2', swatch: 'linear-gradient(135deg, #ffd6e6, #dce3ff)' }
   ];
   const CFG_DARK_KEY = 'cfg_dark_mode';
+  const CFG_DARK_LEVEL_KEY = 'cfg_dark_level';
   function isDarkMode() {
     const v = localStorage.getItem(CFG_DARK_KEY);
     if (v === '1') return true;
     if (v === '0') return false;
     return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
+  function getDarkLevel() {
+    const v = Number(localStorage.getItem(CFG_DARK_LEVEL_KEY));
+    return Number.isFinite(v) && localStorage.getItem(CFG_DARK_LEVEL_KEY) !== null ? Math.max(0, Math.min(100, v)) : 50;
+  }
   function applyDarkMode() {
-    document.documentElement.dataset.dark = isDarkMode() ? '1' : '0';
+    const root = document.documentElement;
+    const on = isDarkMode();
+    root.dataset.dark = on ? '1' : '0';
+    if (on) {
+      const t = getDarkLevel() / 100;
+      const bgR = Math.round(20 + t * 42);
+      const bgG = Math.round(18 + t * 40);
+      const bgB = Math.round(22 + t * 46);
+      const bgHex = `rgb(${bgR}, ${bgG}, ${bgB})`;
+      const hdHex = `rgba(${bgR + 12}, ${bgG + 10}, ${bgB + 15}, 0.78)`;
+      const sfHex = `rgba(${bgR + 20}, ${bgG + 18}, ${bgB + 24}, 0.82)`;
+      const ssHex = `rgba(${bgR + 30}, ${bgG + 27}, ${bgB + 35}, 0.72)`;
+      root.style.setProperty('--bg', bgHex);
+      root.style.setProperty('--bg-grad', bgHex);
+      root.style.setProperty('--header-bg', hdHex);
+      root.style.setProperty('--surface', sfHex);
+      root.style.setProperty('--surface-soft', ssHex);
+    } else {
+      root.style.removeProperty('--header-bg');
+      root.style.removeProperty('--surface');
+      root.style.removeProperty('--surface-soft');
+    }
+  }
+  function setDarkLevel(val) {
+    localStorage.setItem(CFG_DARK_LEVEL_KEY, String(val));
+    applyDarkMode();
   }
   function setDarkMode(on) {
     localStorage.setItem(CFG_DARK_KEY, on ? '1' : '0');
@@ -1402,8 +1432,7 @@
     const root = document.documentElement;
     const dark = isDarkMode();
     if (dark) {
-      root.style.removeProperty('--bg');
-      root.style.removeProperty('--bg-grad');
+      applyDarkMode();
       return;
     }
     if (id && id.startsWith('#')) {
@@ -3192,9 +3221,35 @@
       const darkChk = document.createElement('input');
       darkChk.type = 'checkbox';
       darkChk.checked = isDarkMode();
-      darkChk.addEventListener('change', (e) => setDarkMode(e.target.checked));
+      darkChk.addEventListener('change', (e) => { setDarkMode(e.target.checked); render(); });
       darkLbl.appendChild(darkChk);
       card4.appendChild(darkLbl);
+      if (isDarkMode()) {
+        const dRow = document.createElement('div');
+        dRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:10px;';
+        const dTxt = document.createElement('span');
+        dTxt.style.cssText = 'font-size:12.5px;color:var(--text-sub);white-space:nowrap;';
+        dTxt.textContent = '다크 밝기';
+        const dVal = document.createElement('span');
+        dVal.style.cssText = 'font-size:12px;color:var(--text-muted);min-width:34px;text-align:right;';
+        dVal.textContent = `${getDarkLevel()}%`;
+        const dSlider = document.createElement('input');
+        dSlider.type = 'range';
+        dSlider.min = '0';
+        dSlider.max = '100';
+        dSlider.step = '5';
+        dSlider.value = String(getDarkLevel());
+        dSlider.style.cssText = 'flex:1;accent-color:var(--accent);';
+        dSlider.addEventListener('input', (e) => {
+          const v = Number(e.target.value);
+          dVal.textContent = `${v}%`;
+          setDarkLevel(v);
+        });
+        dRow.appendChild(dTxt);
+        dRow.appendChild(dSlider);
+        dRow.appendChild(dVal);
+        card4.appendChild(dRow);
+      }
       main.appendChild(card4);
 
       const card5 = document.createElement('div');
