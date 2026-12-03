@@ -2481,6 +2481,8 @@
     isListening = false;
     const vb = document.getElementById('voiceInputBtn');
     if (vb) vb.classList.remove('recording');
+    const fm = document.getElementById('fabMicBtn');
+    if (fm) fm.classList.remove('recording');
   }
   function closeComposer() {
     stopVoiceInput();
@@ -2530,7 +2532,7 @@
     renderComposerPhotos();
     syncSendReady();
   });
-  document.getElementById('voiceInputBtn').addEventListener('click', () => {
+  function startVoiceInput() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const inp = document.getElementById('memoInput');
     if (!SR) {
@@ -2546,10 +2548,11 @@
     speechRec = new SR();
     speechRec.lang = 'ko-KR';
     speechRec.interimResults = true;
-    speechRec.continuous = true;
+    speechRec.continuous = false;
     speechRec.onstart = () => {
       isListening = true;
       document.getElementById('voiceInputBtn').classList.add('recording');
+      document.getElementById('fabMicBtn').classList.add('recording');
     };
     speechRec.onresult = (e) => {
       let transcript = '';
@@ -2574,7 +2577,9 @@
       stopVoiceInput();
       inp.focus();
     }
-  });
+  }
+
+  document.getElementById('voiceInputBtn').addEventListener('click', startVoiceInput);
 
   document.getElementById('insertTagBtn').addEventListener('click', () => {
     const inp = document.getElementById('memoInput');
@@ -2604,7 +2609,7 @@
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
   document.getElementById('fabMicBtn').addEventListener('click', () => {
     openComposer('');
-    setTimeout(() => document.getElementById('voiceInputBtn').click(), 80);
+    startVoiceInput();
   });
   document.getElementById('composerSheet').addEventListener('click', (e) => {
     if (e.target.id === 'composerSheet') closeComposer();
