@@ -2590,11 +2590,11 @@
       testRow.appendChild(rangeWrap);
 
       const btnRow = document.createElement('div');
-      btnRow.style.cssText = 'display:flex;gap:8px;width:100%;margin-top:4px;';
+      btnRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:4px;';
       const todaySumBtn = document.createElement('button');
       todaySumBtn.type = 'button';
-      todaySumBtn.className = 'btn-ghost';
-      todaySumBtn.style.cssText = 'font-size:13px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;white-space:nowrap;';
+      todaySumBtn.className = 'btn-primary';
+      todaySumBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;';
       todaySumBtn.textContent = '오늘 정리';
       todaySumBtn.addEventListener('click', () => {
         const tStr = todayStr();
@@ -2609,8 +2609,8 @@
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
       allBtn.className = 'btn-primary';
-      allBtn.style.cssText = 'font-size:13px;padding:9px 14px;flex:1;';
-      allBtn.textContent = '지정한 기간 숫자 정리';
+      allBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;';
+      allBtn.textContent = '기간 정리';
       btnRow.appendChild(todaySumBtn);
       btnRow.appendChild(allBtn);
       testRow.appendChild(btnRow);
@@ -2811,6 +2811,11 @@
                   const nextEntries = entryList.filter((_, i) => i !== eIdx);
                   if (!nextEntries.length) {
                     localStorage.removeItem(SUMMARY_PREFIX + s.date);
+                    loadMemos().forEach(mm => {
+                      if (mm.date === s.date && (mm.autoSummary || isSummaryMemo(mm.text))) {
+                        localStorage.removeItem(MEMO_PREFIX + mm.id);
+                      }
+                    });
                   } else {
                     const nextSum = nextEntries.reduce((a, b) => a + (Number(b.val) || 0), 0);
                     localStorage.setItem(SUMMARY_PREFIX + s.date, JSON.stringify({
@@ -2820,6 +2825,12 @@
                       sum: nextSum,
                       updatedAt: new Date().toISOString()
                     }));
+                    const fmtNext = Number.isInteger(nextSum) ? nextSum.toLocaleString('ko-KR') : Number(nextSum.toFixed(4)).toLocaleString('ko-KR');
+                    loadMemos().forEach(mm => {
+                      if (mm.date === s.date && (mm.autoSummary || isSummaryMemo(mm.text))) {
+                        localStorage.setItem(MEMO_PREFIX + mm.id, JSON.stringify({ ...mm, text: `합계 ${fmtNext}` }));
+                      }
+                    });
                   }
                   render();
                 });
