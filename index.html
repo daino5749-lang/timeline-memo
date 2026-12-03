@@ -1542,13 +1542,20 @@
   }
   function extractMemoSum(text) {
     if (!text || isSummaryMemo(text)) return 0;
-    const noTags = String(text).replace(/#\S+/g, ' ');
-    const matches = noTags.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g);
+    const cleaned = String(text)
+      .replace(/#\S+/g, ' ')
+      .replace(/\d{1,2}:\d{2}/g, ' ')
+      .replace(/\d+\s*(년|월|일|시|분|초)/g, ' ');
+    const matches = cleaned.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g);
     if (!matches) return 0;
     return matches.reduce((acc, s) => {
       const n = Number(s.replace(/,/g, ''));
-      return acc + (Number.isFinite(n) ? n : 0);
+      if (!Number.isFinite(n) || Math.abs(n) >= 100) return acc;
+      return acc + n;
     }, 0);
+  }
+  function isCountableMemo(text) {
+    return !isSummaryMemo(text) && extractMemoSum(text) > 0;
   }
   const SUMMARY_PREFIX = 'numsum_';
   function loadDailySummaries() {
@@ -1566,14 +1573,15 @@
   }
   function rollupDateNumbers(targetDate) {
     const all = loadMemos();
-    const numItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && isPureNumberMemo(m.text));
+    const numItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && isCountableMemo(m.text));
     const hasSummary = all.some(m => m.date === targetDate && isSummaryMemo(m.text));
     if (!numItems.length) return null;
 
     const newEntries = numItems.map(m => ({
       time: m.time || '',
-      val: Number(String(m.text).replace(/,/g, '').trim())
-    })).filter(e => Number.isFinite(e.val));
+      val: extractMemoSum(m.text),
+      rawText: m.text
+    })).filter(e => Number.isFinite(e.val) && e.val > 0);
     let existing = null;
     try { existing = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate)); } catch {}
     const prevEntries = existing && Array.isArray(existing.entries)
@@ -1634,7 +1642,7 @@
             date: targetDate,
             time: t,
             ts: new Date(yy, mm - 1, dd, hh || 0, min || 0, 0).getTime(),
-            text: String(e.val),
+            text: e.rawText !== undefined ? String(e.rawText) : String(e.val),
             photos: []
           }));
           restored++;
@@ -1658,7 +1666,7 @@
         date: s.date,
         time: t,
         ts: new Date(yy, mm - 1, dd, hh || 0, min || 0, 0).getTime(),
-        text: String(e.val),
+        text: e.rawText !== undefined ? String(e.rawText) : String(e.val),
         photos: [],
         deletedAt: new Date().toISOString()
       }));
@@ -1669,7 +1677,7 @@
     const today = todayStr();
     const dates = new Set();
     loadMemos().forEach(m => {
-      if (m.date && m.date >= SUMMARY_START_DATE && m.date < today && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
+      if (m.date && m.date >= SUMMARY_START_DATE && m.date < today && (!m.photos || !m.photos.length) && isCountableMemo(m.text)) {
         dates.add(m.date);
       }
     });
@@ -2561,7 +2569,7 @@
         const hi = sDate <= eDate ? eDate : sDate;
         const dates = new Set();
         loadMemos().forEach(m => {
-          if (m.date && m.date >= lo && m.date <= hi && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
+          if (m.date && m.date >= lo && m.date <= hi && (!m.photos || !m.photos.length) && isCountableMemo(m.text)) {
             dates.add(m.date);
           }
         });
@@ -2736,10 +2744,11 @@
             } else {
               entryList.forEach((e, eIdx) => {
                 const fv = Number(e.val).toLocaleString('ko-KR');
+                const note = e.rawText && !isPureNumberMemo(e.rawText) ? ` (${e.rawText})` : '';
                 const chip = document.createElement('span');
                 chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;';
                 const txt = document.createElement('span');
-                txt.innerHTML = e.time ? `${e.time} · <b>${fv}</b>` : `<b>${fv}</b>`;
+                txt.innerHTML = e.time ? `${e.time} · <b>${fv}</b>${note}` : `<b>${fv}</b>${note}`;
                 const xBtn = document.createElement('button');
                 xBtn.type = 'button';
                 xBtn.textContent = '×';
