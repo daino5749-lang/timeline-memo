@@ -714,6 +714,9 @@
     padding: 3px;
     background: var(--surface-soft);
     border-radius: 999px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .tab-indicator {
     position: absolute;
@@ -1633,11 +1636,11 @@
       const row = document.createElement('div');
       row.className = 'entry-row';
 
-      // Swipe on bubble-card (left = delete, right = edit)
+      // Swipe anywhere on the memo row (left = delete, right = edit)
       if (editingId !== m.id && editingTimeId !== m.id) {
         let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
         row.addEventListener('touchstart', (e) => {
-          if (e.touches.length !== 1 || !e.target.closest('.bubble-card')) { tracking = false; return; }
+          if (e.touches.length !== 1) { tracking = false; return; }
           startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
           dx = 0;
@@ -2414,8 +2417,9 @@
     tabBarInner.addEventListener('touchmove', (e) => {
       if (!tbDragging) return;
       const x = e.touches[0].clientX;
-      if (!tbMoved && Math.abs(x - tbStartX) > 6) tbMoved = true;
+      if (!tbMoved && Math.abs(x - tbStartX) > 5) tbMoved = true;
       if (!tbMoved) return;
+      e.preventDefault();
       const rect = tabBarInner.getBoundingClientRect();
       const ind = document.getElementById('tabIndicator');
       const indW = ind ? ind.offsetWidth : (rect.width - 18) / 4;
@@ -2424,7 +2428,7 @@
       updateTabIndicator(rawTx, true);
       tbHoverIdx = Math.max(0, Math.min(3, Math.floor(((x - rect.left) / rect.width) * 4)));
       document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === tbHoverIdx));
-    }, { passive: true });
+    }, { passive: false });
     const endTbDrag = () => {
       if (!tbDragging) return;
       tbDragging = false;
@@ -2500,7 +2504,7 @@
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   function onDayTouchStart(e) {
     if (currentTab !== 'timeline' || e.touches.length !== 1) { daySwipeAllowed = false; return; }
-    if (e.target.closest('.bubble-card')) { daySwipeAllowed = false; return; }
+    if (e.target.closest('.swipe-wrap')) { daySwipeAllowed = false; return; }
     dayStartX = e.touches[0].clientX;
     dayStartY = e.touches[0].clientY;
     dayDx = 0;
