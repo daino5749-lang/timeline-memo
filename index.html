@@ -1620,14 +1620,21 @@
   const CFG_DARK_KEY = 'cfg_dark_mode';
   const CFG_DARK_LEVEL_KEY = 'cfg_dark_level';
   const CFG_LAST_BACKUP_KEY = 'cfg_last_backup';
+  const CFG_BACKUP_HISTORY_KEY = 'cfg_backup_history';
   function getLastBackupStr() {
     return localStorage.getItem(CFG_LAST_BACKUP_KEY) || '';
   }
-  function recordBackupNow() {
+  function getBackupHistory() {
+    try { const arr = JSON.parse(localStorage.getItem(CFG_BACKUP_HISTORY_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch { return []; }
+  }
+  function recordBackupNow(kindLabel = '.json') {
     const n = new Date();
     const s = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
     localStorage.setItem(CFG_LAST_BACKUP_KEY, s);
+    const hist = [`${s} (${kindLabel})`, ...getBackupHistory()].slice(0, 10);
+    localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(hist));
     updateBackupReminderUI();
+    if (currentTab === 'settings') render();
   }
   function updateBackupReminderUI() {
     const last = getLastBackupStr();
@@ -1638,8 +1645,7 @@
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const backedUpToday = last.startsWith(today);
-    const isEvening = now.getHours() >= 20;
-    banner.style.display = (isEvening && !backedUpToday) ? 'flex' : 'none';
+    banner.style.display = backedUpToday ? 'none' : 'flex';
   }
   function isDarkMode() {
     const v = localStorage.getItem(CFG_DARK_KEY);
@@ -3617,6 +3623,47 @@
       card5.appendChild(fRow);
       main.appendChild(card5);
 
+      const card6 = document.createElement('div');
+      card6.className = 'panel-card';
+      const c6Head = document.createElement('div');
+      c6Head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
+      const c6Title = document.createElement('div');
+      c6Title.className = 'panel-title';
+      c6Title.style.marginBottom = '0';
+      c6Title.textContent = '💾 백업 기록';
+      const nowBackupBtn = document.createElement('button');
+      nowBackupBtn.type = 'button';
+      nowBackupBtn.className = 'btn-ghost';
+      nowBackupBtn.style.cssText = 'padding:5px 10px;font-size:12px;';
+      nowBackupBtn.textContent = '백업하기 ↑';
+      nowBackupBtn.addEventListener('click', () => {
+        updateBackupReminderUI();
+        document.getElementById('exportSheet').classList.add('open');
+      });
+      c6Head.appendChild(c6Title);
+      c6Head.appendChild(nowBackupBtn);
+      card6.appendChild(c6Head);
+
+      const lastBk = getLastBackupStr();
+      const todayBk = todayStr();
+      const bkStatus = document.createElement('div');
+      bkStatus.style.cssText = 'font-size:12.5px;font-weight:700;margin-bottom:8px;color:' + (lastBk.startsWith(todayBk) ? 'var(--accent-text)' : 'var(--text-sub)');
+      bkStatus.textContent = lastBk.startsWith(todayBk) ? `✅ 오늘 백업 완료 (${lastBk})` : (lastBk ? `⏳ 오늘 아직 백업 안 함 · 마지막: ${lastBk}` : '⏳ 아직 백업 기록이 없어요');
+      card6.appendChild(bkStatus);
+
+      const bkHist = getBackupHistory();
+      if (bkHist.length) {
+        const listEl = document.createElement('div');
+        listEl.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-sub);background:var(--surface-soft);padding:9px 11px;border-radius:10px;';
+        bkHist.forEach(item => {
+          const row = document.createElement('div');
+          row.textContent = '• ' + item;
+          listEl.appendChild(row);
+        });
+        card6.appendChild(listEl);
+      }
+      main.appendChild(card6);
+
     } else if (currentTab === 'trash') {
       const EMO_KEY = 'emo_trash_list';
       function loadEmos() {
@@ -4033,8 +4080,8 @@
     const jl = document.getElementById('exportJsonLink');
     const tl = document.getElementById('exportTxtLink');
     const bn = document.getElementById('backupReminderBanner');
-    if (jl) jl.addEventListener('click', () => setTimeout(recordBackupNow, 150));
-    if (tl) tl.addEventListener('click', () => setTimeout(recordBackupNow, 150));
+    if (jl) jl.addEventListener('click', () => setTimeout(() => recordBackupNow('.json'), 150));
+    if (tl) tl.addEventListener('click', () => setTimeout(() => recordBackupNow('.txt'), 150));
     if (bn) bn.addEventListener('click', () => {
       updateBackupReminderUI();
       const es = document.getElementById('exportSheet');
