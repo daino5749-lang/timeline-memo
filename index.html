@@ -2590,11 +2590,25 @@
 
             const left = document.createElement('div');
             left.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;';
-            left.innerHTML = `
-              <span style="font-size:13.5px;font-weight:700;color:var(--text);">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w})</span>
-              <span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:13.5px;font-weight:800;">합계 ${fmtSum}</span>
-              <span class="sum-chevron" style="font-size:11.5px;color:var(--text-sub);">상세 ▾</span>
-            `;
+            const dateLink = document.createElement('span');
+            dateLink.style.cssText = 'font-size:13.5px;font-weight:700;color:var(--text);text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px;';
+            dateLink.textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w}) ↗`;
+            dateLink.title = '이 날짜 메모로 이동';
+            dateLink.addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectedDate = s.date;
+              switchTab('timeline');
+            });
+            const sumBadge = document.createElement('span');
+            sumBadge.style.cssText = 'display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:13.5px;font-weight:800;';
+            sumBadge.textContent = `합계 ${fmtSum}`;
+            const chev = document.createElement('span');
+            chev.className = 'sum-chevron';
+            chev.style.cssText = 'font-size:11.5px;color:var(--text-sub);';
+            chev.textContent = '상세 ▾';
+            left.appendChild(dateLink);
+            left.appendChild(sumBadge);
+            left.appendChild(chev);
 
             const btns = document.createElement('div');
             btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
@@ -2625,14 +2639,41 @@
 
             const detailBox = document.createElement('div');
             detailBox.style.cssText = 'display:none;margin-top:8px;padding-top:6px;line-height:1.7;';
-            detailBox.innerHTML = entryList.length
-              ? entryList.map(e => {
-                  const fv = Number(e.val).toLocaleString('ko-KR');
-                  return e.time
-                    ? `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;">${e.time} · <b>${fv}</b></span>`
-                    : `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;"><b>${fv}</b></span>`;
-                }).join('')
-              : '-';
+            if (!entryList.length) {
+              detailBox.textContent = '-';
+            } else {
+              entryList.forEach((e, eIdx) => {
+                const fv = Number(e.val).toLocaleString('ko-KR');
+                const chip = document.createElement('span');
+                chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface-soft);font-size:12px;';
+                const txt = document.createElement('span');
+                txt.innerHTML = e.time ? `${e.time} · <b>${fv}</b>` : `<b>${fv}</b>`;
+                const xBtn = document.createElement('button');
+                xBtn.type = 'button';
+                xBtn.textContent = '×';
+                xBtn.style.cssText = 'border:none;background:none;color:var(--text-sub);font-size:13px;line-height:1;padding:0 2px;cursor:pointer;';
+                xBtn.addEventListener('click', (ev) => {
+                  ev.stopPropagation();
+                  const nextEntries = entryList.filter((_, i) => i !== eIdx);
+                  if (!nextEntries.length) {
+                    localStorage.removeItem(SUMMARY_PREFIX + s.date);
+                  } else {
+                    const nextSum = nextEntries.reduce((a, b) => a + (Number(b.val) || 0), 0);
+                    localStorage.setItem(SUMMARY_PREFIX + s.date, JSON.stringify({
+                      date: s.date,
+                      entries: nextEntries,
+                      nums: nextEntries.map(x => x.val),
+                      sum: nextSum,
+                      updatedAt: new Date().toISOString()
+                    }));
+                  }
+                  render();
+                });
+                chip.appendChild(txt);
+                chip.appendChild(xBtn);
+                detailBox.appendChild(chip);
+              });
+            }
             wrapRow.appendChild(detailBox);
 
             row.addEventListener('click', () => {
