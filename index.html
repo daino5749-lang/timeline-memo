@@ -3434,16 +3434,69 @@
           const mBox = document.createElement('div');
           mBox.style.cssText = 'margin-top:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);';
           const mHead = document.createElement('div');
-          mHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;background:var(--surface-soft);';
+          mHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;cursor:pointer;background:var(--surface-soft);';
           const isOpen = expandedTrashMonths.has(ym) ? expandedTrashMonths.get(ym) : (ym === curYmTrash || mIdx === 0);
           const ymLabel = ym.includes('-') ? `${Number(ym.split('-')[0])}년 ${Number(ym.split('-')[1])}월` : ym;
-          mHead.innerHTML = `
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-size:13.5px;font-weight:800;color:var(--text);">${ymLabel}</span>
-              <span style="font-size:12px;color:var(--text-sub);">${mItems.length}건</span>
-            </div>
-            <span class="tmonth-chev" style="font-size:12px;color:var(--text-sub);">${isOpen ? '접기 ▴' : '펼치기 ▾'}</span>
-          `;
+          const mLeft = document.createElement('div');
+          mLeft.style.cssText = 'display:flex;align-items:center;gap:8px;flex:1;min-width:0;';
+          if (trashSelectMode) {
+            const mChk = document.createElement('input');
+            mChk.type = 'checkbox';
+            mChk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;';
+            mChk.addEventListener('click', (e) => e.stopPropagation());
+            mChk.addEventListener('change', () => {
+              mItems.forEach(it => {
+                if (mChk.checked) selIds.add(it.id);
+                else selIds.delete(it.id);
+              });
+              mBox.querySelectorAll('.trash-item-chk').forEach(c => { c.checked = mChk.checked; });
+              const si = document.getElementById('trashSelInfo');
+              if (si) si.textContent = selIds.size ? `${selIds.size}건 선택됨` : '항목을 선택해 주세요';
+            });
+            mLeft.appendChild(mChk);
+          }
+          const mLbl = document.createElement('span');
+          mLbl.style.cssText = 'font-size:13.5px;font-weight:800;color:var(--text);';
+          mLbl.textContent = ymLabel;
+          const mCnt = document.createElement('span');
+          mCnt.style.cssText = 'font-size:12px;color:var(--text-sub);';
+          mCnt.textContent = `${mItems.length}건`;
+          mLeft.appendChild(mLbl);
+          mLeft.appendChild(mCnt);
+
+          const mRight = document.createElement('div');
+          mRight.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0;';
+          const mChev = document.createElement('span');
+          mChev.className = 'tmonth-chev';
+          mChev.style.cssText = 'font-size:12px;color:var(--text-sub);';
+          mChev.textContent = isOpen ? '접기 ▴' : '펼치기 ▾';
+          const mDelBtn = document.createElement('button');
+          mDelBtn.type = 'button';
+          mDelBtn.className = 'act-btn danger';
+          mDelBtn.textContent = '삭제';
+          mDelBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').textContent = `${ymLabel} 휴지통을 비울까요?`;
+            document.getElementById('confirmDesc').textContent = `${mItems.length}건의 기록이 완전히 삭제돼요.`;
+            modal.classList.add('open');
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+            okBtn.textContent = '삭제';
+            const close = () => { modal.classList.remove('open'); okBtn.textContent = '비우기'; };
+            okBtn.onclick = () => {
+              close();
+              mItems.forEach(it => localStorage.removeItem(TRASH_PREFIX + it.id));
+              render();
+              showToast(`${ymLabel} 휴지통 ${mItems.length}건을 삭제했어요`);
+            };
+            cancelBtn.onclick = close;
+            modal.onclick = (ev) => { if (ev.target === modal) close(); };
+          });
+          mRight.appendChild(mChev);
+          mRight.appendChild(mDelBtn);
+          mHead.appendChild(mLeft);
+          mHead.appendChild(mRight);
           const mBody = document.createElement('div');
           mBody.style.display = isOpen ? 'block' : 'none';
           mBody.style.padding = '0 10px 6px';
@@ -3479,6 +3532,7 @@
               if (trashSelectMode) {
                 const chk = document.createElement('input');
                 chk.type = 'checkbox';
+                chk.className = 'trash-item-chk';
                 chk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;';
                 chk.addEventListener('change', () => {
                   if (chk.checked) selIds.add(t.id);
