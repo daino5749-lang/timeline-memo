@@ -2666,48 +2666,41 @@
       }
 
       if (editingId === m.id) {
-        const box = document.createElement('div');
-        box.className = 'edit-box';
-        const er = document.createElement('div');
-        er.className = 'edit-row';
-        const dInp = document.createElement('input');
-        dInp.type = 'date';
-        dInp.value = m.date;
-        const tInp = document.createElement('input');
-        tInp.type = 'time';
-        tInp.value = m.time;
-        er.appendChild(dInp);
-        er.appendChild(tInp);
-        box.appendChild(er);
-
         const ta = document.createElement('textarea');
         ta.value = m.text;
-        box.appendChild(ta);
-
-        const br = document.createElement('div');
-        br.className = 'edit-row';
-        const sb = document.createElement('button');
-        sb.type = 'button';
-        sb.className = 'btn-primary';
-        sb.style.padding = '6px 12px';
-        sb.textContent = '저장';
-        sb.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (ta.value.trim() || (m.photos && m.photos.length)) updateMemo(m.id, dInp.value, tInp.value, ta.value);
-        });
-        const cb = document.createElement('button');
-        cb.type = 'button';
-        cb.className = 'btn-ghost';
-        cb.textContent = '취소';
-        cb.addEventListener('click', (e) => {
-          e.stopPropagation();
+        ta.rows = Math.max(1, (m.text || '').split('\n').length);
+        ta.style.cssText = 'width:100%;min-width:120px;border:none;outline:none;background:transparent;color:var(--text);font-family:var(--custom-font);font-size:16px;line-height:1.45;resize:none;padding:0;margin:0;display:block;';
+        let saved = false;
+        const openedAt = Date.now();
+        const commitEdit = () => {
+          if (saved || Date.now() - openedAt < 200) return;
+          saved = true;
           editingId = null;
-          render();
+          const nextTxt = ta.value;
+          if ((nextTxt.trim() || (m.photos && m.photos.length)) && nextTxt !== m.text) {
+            updateMemo(m.id, m.date, m.time, nextTxt);
+          } else {
+            render();
+          }
+        };
+        ta.addEventListener('click', (e) => e.stopPropagation());
+        ta.addEventListener('blur', commitEdit);
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            ta.blur();
+          } else if (e.key === 'Escape') {
+            saved = true;
+            editingId = null;
+            render();
+          }
         });
-        br.appendChild(sb);
-        br.appendChild(cb);
-        box.appendChild(br);
-        card.appendChild(box);
+        card.appendChild(ta);
+        setTimeout(() => {
+          ta.focus();
+          const len = ta.value.length;
+          try { ta.setSelectionRange(len, len); } catch {}
+        }, 30);
       } else {
         if (m.text) {
           const body = document.createElement('div');
