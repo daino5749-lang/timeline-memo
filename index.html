@@ -26,6 +26,7 @@
     --danger: #d9536f;
     --shadow: 0 2px 8px rgba(45, 25, 38, 0.05);
     --memo-font-size: 15px;
+    --memo-gap: 10px;
     --custom-font: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
   }
   :root[data-theme="yellow"] {
@@ -316,7 +317,7 @@
   .timeline-rows {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--memo-gap);
   }
   .swipe-wrap {
     position: relative;
@@ -967,17 +968,30 @@
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
   const CFG_THEME_KEY = 'cfg_theme';
   const CFG_FONT_SIZE_KEY = 'cfg_font_size';
+  const CFG_MEMO_GAP_KEY = 'cfg_memo_gap';
   const DEFAULT_QUICK = ['1', '2'];
 
   function getFontSize() {
     const v = Number(localStorage.getItem(CFG_FONT_SIZE_KEY));
-    return v >= 11 && v <= 24 ? v : 15;
+    return v >= 9 && v <= 22 ? v : 15;
   }
   function setFontSize(sz) {
     localStorage.setItem(CFG_FONT_SIZE_KEY, String(sz));
     document.documentElement.style.setProperty('--memo-font-size', sz + 'px');
   }
   setFontSize(getFontSize());
+
+  function getMemoGap() {
+    const raw = localStorage.getItem(CFG_MEMO_GAP_KEY);
+    if (raw === null) return 10;
+    const v = Number(raw);
+    return v >= 2 && v <= 20 ? v : 10;
+  }
+  function setMemoGap(g) {
+    localStorage.setItem(CFG_MEMO_GAP_KEY, String(g));
+    document.documentElement.style.setProperty('--memo-gap', g + 'px');
+  }
+  setMemoGap(getMemoGap());
 
   // IndexedDB for custom font file
   let customFontName = null;
@@ -1861,23 +1875,42 @@
       card5.innerHTML = '<div class="panel-title">글씨 크기 및 폰트</div>';
 
       const fsRow = document.createElement('div');
-      fsRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:12px;';
+      fsRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:10px;';
       const fsLbl = document.createElement('span');
-      fsLbl.style.cssText = 'font-size:13px;color:var(--text-sub);min-width:64px;';
-      fsLbl.textContent = `크기 ${getFontSize()}px`;
+      fsLbl.style.cssText = 'font-size:13px;color:var(--text-sub);min-width:74px;';
+      fsLbl.textContent = `글씨 ${getFontSize()}px`;
       const fsRange = document.createElement('input');
       fsRange.type = 'range';
-      fsRange.min = '12';
+      fsRange.min = '9';
       fsRange.max = '22';
       fsRange.value = String(getFontSize());
       fsRange.style.flex = '1';
       fsRange.addEventListener('input', (e) => {
         setFontSize(Number(e.target.value));
-        fsLbl.textContent = `크기 ${e.target.value}px`;
+        fsLbl.textContent = `글씨 ${e.target.value}px`;
       });
       fsRow.appendChild(fsLbl);
       fsRow.appendChild(fsRange);
       card5.appendChild(fsRow);
+
+      const gapRow = document.createElement('div');
+      gapRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:12px;';
+      const gapLbl = document.createElement('span');
+      gapLbl.style.cssText = 'font-size:13px;color:var(--text-sub);min-width:74px;';
+      gapLbl.textContent = `간격 ${getMemoGap()}px`;
+      const gapRange = document.createElement('input');
+      gapRange.type = 'range';
+      gapRange.min = '2';
+      gapRange.max = '20';
+      gapRange.value = String(getMemoGap());
+      gapRange.style.flex = '1';
+      gapRange.addEventListener('input', (e) => {
+        setMemoGap(Number(e.target.value));
+        gapLbl.textContent = `간격 ${e.target.value}px`;
+      });
+      gapRow.appendChild(gapLbl);
+      gapRow.appendChild(gapRange);
+      card5.appendChild(gapRow);
 
       const fRow = document.createElement('div');
       fRow.className = 'backup-row';
