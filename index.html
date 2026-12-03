@@ -795,6 +795,95 @@
     resize: none;
     outline: none;
   }
+  .composer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(15, 10, 18, 0.36);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .composer-backdrop.open { display: flex; }
+  .composer-card {
+    width: 100%;
+    max-width: 560px;
+    background: var(--header-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 16px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  }
+  .composer-card textarea {
+    width: 100%;
+    min-height: 76px;
+    max-height: 180px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    padding: 0;
+  }
+  .composer-date-line {
+    font-size: 12.5px;
+    color: var(--text-sub);
+    font-family: "JetBrains Mono", Pretendard, sans-serif;
+    padding-top: 2px;
+  }
+  .composer-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+  }
+  .composer-left-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tool-icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .tool-icon-btn:active { background: var(--surface-soft); }
+  .tool-icon-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .send-circle-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .send-circle-btn.ready {
+    background: var(--accent);
+    color: #fff;
+  }
+  .send-circle-btn:active { transform: scale(0.92); }
+  .send-circle-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .btn-primary {
     border: none;
     background: var(--accent);
@@ -1008,18 +1097,28 @@
   </div>
 </div>
 
-<div class="sheet-backdrop" id="composerSheet">
-  <div class="sheet-card">
-    <div class="sheet-head">
-      <span id="composerTimeLabel">지금 기록</span>
-      <button class="btn-ghost" id="closeSheetBtn" type="button">닫기</button>
-    </div>
-    <textarea id="memoInput" placeholder="지금 생각이나 메모를 적으면 현재 시간으로 바로 올라가요"></textarea>
+<div class="composer-backdrop" id="composerSheet">
+  <div class="composer-card">
+    <textarea id="memoInput" placeholder="지금 생각을 적어 보세요..."></textarea>
     <div class="composer-photos" id="composerPhotos"></div>
-    <div class="sheet-tools">
-      <input type="file" id="photoInput" accept="image/*" multiple style="display:none;">
-      <button class="photo-pick-btn" id="pickPhotoBtn" type="button">📷 사진 추가</button>
-      <button class="btn-primary" id="saveMemoBtn" type="button" style="flex:1;">등록</button>
+    <div class="composer-date-line" id="composerTimeLabel">12월 3일 14:05</div>
+    <div class="composer-toolbar">
+      <div class="composer-left-tools">
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;">
+        <input type="file" id="photoInput" accept="image/*" multiple style="display:none;">
+        <button class="tool-icon-btn" id="pickCameraBtn" type="button" title="카메라">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button class="tool-icon-btn" id="pickPhotoBtn" type="button" title="앨범 사진">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </button>
+        <button class="tool-icon-btn" id="insertTagBtn" type="button" title="태그 #">
+          <svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
+        </button>
+      </div>
+      <button class="send-circle-btn" id="saveMemoBtn" type="button" title="등록">
+        <svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+      </button>
     </div>
   </div>
 </div>
@@ -2097,17 +2196,42 @@
     });
   }
 
+  function syncSendReady() {
+    const inp = document.getElementById('memoInput');
+    const btn = document.getElementById('saveMemoBtn');
+    if (btn) btn.classList.toggle('ready', Boolean(inp.value.trim() || pendingPhotos.length));
+  }
+  function updateComposerViewport() {
+    const sheet = document.getElementById('composerSheet');
+    if (!sheet || !sheet.classList.contains('open')) return;
+    if (window.visualViewport) {
+      sheet.style.height = window.visualViewport.height + 'px';
+      sheet.style.top = window.visualViewport.offsetTop + 'px';
+      sheet.style.bottom = 'auto';
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateComposerViewport);
+    window.visualViewport.addEventListener('scroll', updateComposerViewport);
+  }
   function openComposer(prefill = '') {
-    document.getElementById('composerTimeLabel').textContent = `${formatHeaderDate(selectedDate)} · ${timeStr()}`;
+    const parts = selectedDate.split('-');
+    document.getElementById('composerTimeLabel').textContent = `${Number(parts[1])}월 ${Number(parts[2])}일  ${timeStr()}`;
     const inp = document.getElementById('memoInput');
     inp.value = prefill;
     pendingPhotos = [];
     renderComposerPhotos();
+    syncSendReady();
     document.getElementById('composerSheet').classList.add('open');
-    setTimeout(() => inp.focus(), 50);
+    updateComposerViewport();
+    setTimeout(() => { inp.focus(); updateComposerViewport(); }, 40);
   }
   function closeComposer() {
-    document.getElementById('composerSheet').classList.remove('open');
+    const sheet = document.getElementById('composerSheet');
+    sheet.classList.remove('open');
+    sheet.style.height = '';
+    sheet.style.top = '';
+    sheet.style.bottom = '';
   }
 
   document.getElementById('dateTitleBtn').addEventListener('click', () => {
@@ -2136,6 +2260,27 @@
     render();
   });
 
+  document.getElementById('pickCameraBtn').addEventListener('click', () => {
+    document.getElementById('cameraInput').click();
+  });
+  document.getElementById('cameraInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) {
+      const dataUrl = await compressImage(f);
+      if (dataUrl) pendingPhotos.push(dataUrl);
+    }
+    e.target.value = '';
+    renderComposerPhotos();
+    syncSendReady();
+  });
+  document.getElementById('insertTagBtn').addEventListener('click', () => {
+    const inp = document.getElementById('memoInput');
+    const v = inp.value;
+    inp.value = v + (v && !v.endsWith(' ') && !v.endsWith('\n') ? ' #' : '#');
+    inp.focus();
+    syncSendReady();
+  });
+  document.getElementById('memoInput').addEventListener('input', syncSendReady);
   document.getElementById('pickPhotoBtn').addEventListener('click', () => {
     document.getElementById('photoInput').click();
   });
@@ -2147,13 +2292,13 @@
     }
     e.target.value = '';
     renderComposerPhotos();
+    syncSendReady();
   });
   document.getElementById('lightbox').addEventListener('click', () => {
     document.getElementById('lightbox').classList.remove('open');
   });
 
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
-  document.getElementById('closeSheetBtn').addEventListener('click', closeComposer);
   document.getElementById('composerSheet').addEventListener('click', (e) => {
     if (e.target.id === 'composerSheet') closeComposer();
   });
