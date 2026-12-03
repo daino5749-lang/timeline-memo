@@ -3556,6 +3556,9 @@
     ind.style.transform = `translateX(calc(${idx * 100}% + ${idx * 4}px))`;
   }
   function switchTab(nextTab) {
+    if (document.activeElement && document.activeElement.blur) {
+      try { document.activeElement.blur(); } catch {}
+    }
     if (!nextTab || nextTab === currentTab) { updateTabIndicator(); return; }
     const oldIdx = TAB_ORDER.indexOf(currentTab);
     const newIdx = TAB_ORDER.indexOf(nextTab);
@@ -3592,11 +3595,12 @@
       e.preventDefault();
       const rect = tabBarInner.getBoundingClientRect();
       const ind = document.getElementById('tabIndicator');
-      const indW = ind ? ind.offsetWidth : (rect.width - 18) / 4;
+      const tabCount = TAB_ORDER.length;
+      const indW = ind ? ind.offsetWidth : (rect.width - 14) / tabCount;
       const maxTx = rect.width - 6 - indW;
       const rawTx = Math.max(0, Math.min(maxTx, x - rect.left - indW / 2 - 3));
       updateTabIndicator(rawTx, true);
-      tbHoverIdx = Math.max(0, Math.min(3, Math.floor(((x - rect.left) / rect.width) * 4)));
+      tbHoverIdx = Math.max(0, Math.min(tabCount - 1, Math.floor(((x - rect.left) / rect.width) * tabCount)));
       document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === tbHoverIdx));
     }, { passive: false });
     const endTbDrag = () => {
