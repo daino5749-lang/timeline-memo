@@ -1688,6 +1688,13 @@
     PROTECTED_DATES.forEach(d => {
       if (localStorage.getItem(SUMMARY_PREFIX + d)) restoreDateNumbers(d);
     });
+    loadTrash().forEach(t => {
+      if (t.date && PROTECTED_DATES.has(t.date)) {
+        restoreFromTrash(t.id);
+      } else if (t.date && localStorage.getItem(SUMMARY_PREFIX + t.date) && isCountableMemo(t.text)) {
+        localStorage.removeItem(TRASH_PREFIX + t.id);
+      }
+    });
     const today = todayStr();
     const dates = new Set();
     loadMemos().forEach(m => {
