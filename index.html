@@ -2878,7 +2878,9 @@
             return;
           }
           if (e.target && e.target.closest && e.target.closest('.bubble-card')) {
-            activeMemoId = activeMemoId === m.id ? null : m.id;
+            editingId = m.id;
+            editingTimeId = null;
+            activeMemoId = null;
             confirmDeleteId = null;
             render();
           }
@@ -3070,9 +3072,14 @@
 
       const btnRow = document.createElement('div');
       btnRow.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;';
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;border:none;border-radius:12px;background:var(--accent-soft);color:var(--accent-strong);font-weight:700;cursor:pointer;font-family:inherit;';
+      allBtn.textContent = '기간 정리';
       const todaySumBtn = document.createElement('button');
       todaySumBtn.type = 'button';
-      todaySumBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;border:none;border-radius:12px;background:var(--accent-soft);color:var(--accent-strong);font-weight:700;cursor:pointer;font-family:inherit;';
+      todaySumBtn.className = 'btn-primary';
+      todaySumBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;';
       todaySumBtn.textContent = '오늘 정리';
       todaySumBtn.addEventListener('click', () => {
         const tStr = todayStr();
@@ -3084,13 +3091,8 @@
           showToast('오늘 새로 정리할 숫자가 없어요');
         }
       });
-      const allBtn = document.createElement('button');
-      allBtn.type = 'button';
-      allBtn.className = 'btn-primary';
-      allBtn.style.cssText = 'font-size:13px;padding:10px 12px;width:100%;';
-      allBtn.textContent = '기간 정리';
-      btnRow.appendChild(todaySumBtn);
       btnRow.appendChild(allBtn);
+      btnRow.appendChild(todaySumBtn);
       testRow.appendChild(btnRow);
       allBtn.addEventListener('click', () => {
         const sDate = rStart.value || SUMMARY_START_DATE;
