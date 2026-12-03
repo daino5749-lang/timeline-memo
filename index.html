@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="타임라인 메모">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ef9cb8%22/><text x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22>📝</text></svg>">
-<link rel="apple-touch-icon" sizes="180x180" href="icon.png"><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ef9cb8%22/><text x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22>📝</text></svg>">
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <title>타임라인 메모</title>
 <style>
   :root {
@@ -25,6 +25,8 @@
     --accent-text: #b84a72;
     --danger: #d9536f;
     --shadow: 0 2px 8px rgba(45, 25, 38, 0.05);
+    --memo-font-size: 15px;
+    --custom-font: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
   }
   :root[data-theme="yellow"] {
     --accent: #ecc578;
@@ -111,7 +113,7 @@
     padding: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--custom-font);
     line-height: 1.45;
     min-height: 100dvh;
   }
@@ -406,7 +408,7 @@
     color: var(--text);
     border-radius: 14px;
     padding: 8px 13px;
-    font-size: 15px;
+    font-size: var(--memo-font-size);
     box-shadow: var(--shadow);
     max-width: calc(100% - 64px);
     word-break: break-word;
@@ -964,7 +966,71 @@
   const CFG_QUICK_KEY = 'cfg_quick_btns';
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
   const CFG_THEME_KEY = 'cfg_theme';
+  const CFG_FONT_SIZE_KEY = 'cfg_font_size';
   const DEFAULT_QUICK = ['1', '2'];
+
+  function getFontSize() {
+    const v = Number(localStorage.getItem(CFG_FONT_SIZE_KEY));
+    return v >= 11 && v <= 24 ? v : 15;
+  }
+  function setFontSize(sz) {
+    localStorage.setItem(CFG_FONT_SIZE_KEY, String(sz));
+    document.documentElement.style.setProperty('--memo-font-size', sz + 'px');
+  }
+  setFontSize(getFontSize());
+
+  // IndexedDB for custom font file
+  let customFontName = null;
+  function openFontDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('TimelineMemoFonts', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('fonts');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function saveCustomFont(name, buf) {
+    const db = await openFontDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('fonts', 'readwrite');
+      tx.objectStore('fonts').put({ name, buf }, 'userFont');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function loadCustomFont() {
+    try {
+      const db = await openFontDB();
+      const data = await new Promise((resolve) => {
+        const tx = db.transaction('fonts', 'readonly');
+        const req = tx.objectStore('fonts').get('userFont');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+      if (data && data.buf) {
+        const face = new FontFace('UserCustomFont', data.buf);
+        await face.load();
+        document.fonts.add(face);
+        document.documentElement.style.setProperty('--custom-font', '"UserCustomFont", Pretendard, -apple-system, sans-serif');
+        customFontName = data.name || '사용자 폰트';
+        if (currentTab === 'settings') render();
+      }
+    } catch {}
+  }
+  async function clearCustomFont() {
+    try {
+      const db = await openFontDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction('fonts', 'readwrite');
+        tx.objectStore('fonts').delete('userFont');
+        tx.oncomplete = () => resolve();
+      });
+    } catch {}
+    customFontName = null;
+    document.documentElement.style.removeProperty('--custom-font');
+    render();
+  }
+  loadCustomFont();
   const THEMES = [
     { id: 'pink', name: '핑크', color: '#ef9cb8' },
     { id: 'yellow', name: '버터', color: '#ecc578' },
@@ -1789,6 +1855,73 @@
       swWrap.appendChild(cpWrap);
       card4.appendChild(swWrap);
       main.appendChild(card4);
+
+      const card5 = document.createElement('div');
+      card5.className = 'panel-card';
+      card5.innerHTML = '<div class="panel-title">글씨 크기 및 폰트</div>';
+
+      const fsRow = document.createElement('div');
+      fsRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:12px;';
+      const fsLbl = document.createElement('span');
+      fsLbl.style.cssText = 'font-size:13px;color:var(--text-sub);min-width:64px;';
+      fsLbl.textContent = `크기 ${getFontSize()}px`;
+      const fsRange = document.createElement('input');
+      fsRange.type = 'range';
+      fsRange.min = '12';
+      fsRange.max = '22';
+      fsRange.value = String(getFontSize());
+      fsRange.style.flex = '1';
+      fsRange.addEventListener('input', (e) => {
+        setFontSize(Number(e.target.value));
+        fsLbl.textContent = `크기 ${e.target.value}px`;
+      });
+      fsRow.appendChild(fsLbl);
+      fsRow.appendChild(fsRange);
+      card5.appendChild(fsRow);
+
+      const fRow = document.createElement('div');
+      fRow.className = 'backup-row';
+      const fontInp = document.createElement('input');
+      fontInp.type = 'file';
+      fontInp.accept = '.ttf,.otf,.woff,.woff2';
+      fontInp.style.display = 'none';
+      fontInp.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try {
+          const buf = await f.arrayBuffer();
+          const face = new FontFace('UserCustomFont', buf);
+          await face.load();
+          document.fonts.add(face);
+          await saveCustomFont(f.name, buf);
+          document.documentElement.style.setProperty('--custom-font', '"UserCustomFont", Pretendard, -apple-system, sans-serif');
+          customFontName = f.name;
+          render();
+          showToast('폰트를 적용했어요');
+        } catch {
+          showToast('지원하지 않는 폰트 파일이에요');
+        }
+        fontInp.value = '';
+      });
+      const pickFontBtn = document.createElement('button');
+      pickFontBtn.type = 'button';
+      pickFontBtn.className = 'backup-btn';
+      pickFontBtn.textContent = customFontName ? `폰트 변경 (${customFontName})` : '폰트 파일 불러오기';
+      pickFontBtn.addEventListener('click', () => fontInp.click());
+      fRow.appendChild(pickFontBtn);
+      fRow.appendChild(fontInp);
+
+      if (customFontName) {
+        const resetFontBtn = document.createElement('button');
+        resetFontBtn.type = 'button';
+        resetFontBtn.className = 'backup-btn';
+        resetFontBtn.style.flex = '0 0 auto';
+        resetFontBtn.textContent = '기본 폰트';
+        resetFontBtn.addEventListener('click', () => { clearCustomFont(); showToast('기본 폰트로 돌아왔어요'); });
+        fRow.appendChild(resetFontBtn);
+      }
+      card5.appendChild(fRow);
+      main.appendChild(card5);
     }
   }
 
