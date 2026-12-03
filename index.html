@@ -1525,6 +1525,7 @@
   let currentTab = 'timeline';
   let selectedDate = todayStr();
   let monthExpanded = false;
+  let trashExpanded = false;
   let activeMemoId = null;
   let calcMode = false;
   const calcSelected = new Map();
@@ -3082,56 +3083,64 @@
       const card6 = document.createElement('div');
       card6.className = 'panel-card';
       const tHead = document.createElement('div');
-      tHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
+      tHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;cursor:pointer;' + (trashExpanded ? 'margin-bottom:8px;' : '');
       const tTitle = document.createElement('div');
       tTitle.className = 'panel-title';
       tTitle.style.marginBottom = '0';
       tTitle.textContent = `🗑️ 휴지통 (${trashItems.length})`;
       tHead.appendChild(tTitle);
-      if (trashItems.length) {
-        const tHeadBtns = document.createElement('div');
-        tHeadBtns.style.cssText = 'display:flex;gap:4px;align-items:center;';
-        const resAllBtn = document.createElement('button');
-        resAllBtn.type = 'button';
-        resAllBtn.className = 'btn-ghost';
-        resAllBtn.style.cssText = 'font-size:12px;padding:4px 8px;color:var(--accent-text);';
-        resAllBtn.textContent = '전체 복구';
-        resAllBtn.addEventListener('click', () => {
-          trashItems.forEach(t => {
-            const { deletedAt, ...clean } = t;
-            localStorage.setItem(MEMO_PREFIX + clean.id, JSON.stringify(clean));
-            localStorage.removeItem(TRASH_PREFIX + t.id);
-          });
-          render();
-          showToast(`${trashItems.length}건을 모두 복구했어요`);
-        });
-        const clearAllBtn = document.createElement('button');
-        clearAllBtn.type = 'button';
-        clearAllBtn.className = 'btn-ghost';
-        clearAllBtn.style.cssText = 'font-size:12px;padding:4px 8px;color:var(--danger);';
-        clearAllBtn.textContent = '전체 비우기';
-        clearAllBtn.addEventListener('click', () => {
-          const modal = document.getElementById('confirmModal');
-          document.getElementById('confirmTitle').textContent = '휴지통을 모두 비울까요?';
-          document.getElementById('confirmDesc').textContent = `삭제된 메모 ${trashItems.length}건이 영구 삭제되어 복구할 수 없어요.`;
-          modal.classList.add('open');
-          const okBtn = document.getElementById('confirmOkBtn');
-          const cancelBtn = document.getElementById('confirmCancelBtn');
-          const close = () => modal.classList.remove('open');
-          okBtn.onclick = () => {
-            close();
-            trashItems.forEach(t => localStorage.removeItem(TRASH_PREFIX + t.id));
-            render();
-            showToast('휴지통을 비웠어요');
-          };
-          cancelBtn.onclick = close;
-          modal.onclick = (ev) => { if (ev.target === modal) close(); };
-        });
-        tHeadBtns.appendChild(resAllBtn);
-        tHeadBtns.appendChild(clearAllBtn);
-        tHead.appendChild(tHeadBtns);
-      }
+      const tChev = document.createElement('span');
+      tChev.style.cssText = 'font-size:12.5px;color:var(--text-sub);';
+      tChev.textContent = trashExpanded ? '접기 ▴' : '열기 ▾';
+      tHead.appendChild(tChev);
+      tHead.addEventListener('click', () => {
+        trashExpanded = !trashExpanded;
+        render();
+      });
       card6.appendChild(tHead);
+
+      if (trashExpanded) {
+        if (trashItems.length) {
+          const tHeadBtns = document.createElement('div');
+          tHeadBtns.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;';
+          const resAllBtn = document.createElement('button');
+          resAllBtn.type = 'button';
+          resAllBtn.className = 'act-btn';
+          resAllBtn.textContent = '전체 복구';
+          resAllBtn.addEventListener('click', () => {
+            trashItems.forEach(t => {
+              const { deletedAt, ...clean } = t;
+              localStorage.setItem(MEMO_PREFIX + clean.id, JSON.stringify(clean));
+              localStorage.removeItem(TRASH_PREFIX + t.id);
+            });
+            render();
+            showToast(`${trashItems.length}건을 모두 복구했어요`);
+          });
+          const clearAllBtn = document.createElement('button');
+          clearAllBtn.type = 'button';
+          clearAllBtn.className = 'act-btn danger';
+          clearAllBtn.textContent = '전체 비우기';
+          clearAllBtn.addEventListener('click', () => {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').textContent = '휴지통을 모두 비울까요?';
+            document.getElementById('confirmDesc').textContent = `삭제된 메모 ${trashItems.length}건이 영구 삭제되어 복구할 수 없어요.`;
+            modal.classList.add('open');
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+            const close = () => modal.classList.remove('open');
+            okBtn.onclick = () => {
+              close();
+              trashItems.forEach(t => localStorage.removeItem(TRASH_PREFIX + t.id));
+              render();
+              showToast('휴지통을 비웠어요');
+            };
+            cancelBtn.onclick = close;
+            modal.onclick = (ev) => { if (ev.target === modal) close(); };
+          });
+          tHeadBtns.appendChild(resAllBtn);
+          tHeadBtns.appendChild(clearAllBtn);
+          card6.appendChild(tHeadBtns);
+        }
 
       if (!trashItems.length) {
         const emptyT = document.createElement('div');
@@ -3243,7 +3252,8 @@
           card6.appendChild(itemRow);
         });
       }
-      main.appendChild(card6);
+      }
+      main.insertBefore(card6, main.firstChild);
     }
   }
 
