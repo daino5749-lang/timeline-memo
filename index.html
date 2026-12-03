@@ -1033,6 +1033,9 @@
         <button class="cal-nav-btn" id="nextDayBtn" type="button" title="다음날" style="font-size:15px;padding:4px 6px;">›</button>
       </div>
       <div class="top-icons">
+        <button class="icon-btn" id="refreshBtn" type="button" title="새로고침">
+          <svg viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
         <button class="icon-btn" id="exportBtn" type="button" title="내보내기">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         </button>
@@ -2439,6 +2442,10 @@
     tabBarInner.addEventListener('touchcancel', () => { tbDragging = false; updateTabIndicator(); render(); }, { passive: true });
   }
   updateTabIndicator();
+
+  document.getElementById('refreshBtn').addEventListener('click', () => {
+    window.location.reload();
+  });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
     document.getElementById('exportSheet').classList.add('open');
