@@ -1118,16 +1118,19 @@
     background: rgba(217, 83, 111, 0.12);
   }
   .calc-badge {
-    display: inline-block;
-    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
     font-weight: 700;
-    margin-right: 6px;
-    padding: 1px 6px;
+    margin-left: 8px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: var(--accent);
     color: #fff;
+    flex-shrink: 0;
   }
-  .bubble-card.calc-minus .calc-badge {
+  .calc-badge.minus {
     background: var(--danger);
   }
   .calc-bar {
@@ -1507,25 +1510,24 @@
     document.querySelectorAll('.swipe-wrap[data-calc-idx]').forEach(el => {
       const idx = Number(el.getAttribute('data-calc-idx'));
       const id = dragCurrentIds[idx];
+      const rowEl = el.querySelector('.entry-row');
       const cardEl = el.querySelector('.bubble-card');
-      if (!cardEl || !id) return;
+      if (!cardEl || !rowEl || !id) return;
       const sign = calcSelected.get(id);
       cardEl.classList.toggle('calc-plus', sign === 1);
       cardEl.classList.toggle('calc-minus', sign === -1);
       const item = allById.get(id);
-      let badge = cardEl.querySelector('.calc-badge');
+      let badge = rowEl.querySelector('.calc-badge');
       if (sign && item) {
         running += sign * extractMemoSum(item.text);
         const fmt = Number.isInteger(running) ? running.toLocaleString('ko-KR') : Number(running.toFixed(4)).toLocaleString('ko-KR');
         if (!badge) {
-          const bodyDiv = cardEl.querySelector('div');
-          if (bodyDiv) {
-            badge = document.createElement('span');
-            badge.className = 'calc-badge';
-            bodyDiv.insertBefore(badge, bodyDiv.firstChild);
-          }
+          badge = document.createElement('span');
+          badge.className = 'calc-badge';
+          rowEl.appendChild(badge);
         }
-        if (badge) badge.textContent = (sign === -1 ? '(-) ' : '') + fmt;
+        badge.classList.toggle('minus', sign === -1);
+        badge.textContent = (sign === -1 ? '(-) ' : '') + fmt;
       } else if (badge) {
         badge.remove();
       }
@@ -2044,14 +2046,6 @@
       } else {
         if (m.text) {
           const body = document.createElement('div');
-          if (calcSign) {
-            const runVal = runningMap.has(m.id) ? runningMap.get(m.id) : extractMemoSum(m.text);
-            const fmtRun = Number.isInteger(runVal) ? runVal.toLocaleString('ko-KR') : Number(runVal.toFixed(4)).toLocaleString('ko-KR');
-            const b = document.createElement('span');
-            b.className = 'calc-badge';
-            b.textContent = (calcSign === -1 ? '(-) ' : '') + fmtRun;
-            body.appendChild(b);
-          }
           const span = document.createElement('span');
           span.innerHTML = formatBody(m.text);
           body.appendChild(span);
@@ -2183,6 +2177,14 @@
       }
 
       row.appendChild(card);
+      if (calcSign) {
+        const runVal = runningMap.has(m.id) ? runningMap.get(m.id) : extractMemoSum(m.text);
+        const fmtRun = Number.isInteger(runVal) ? runVal.toLocaleString('ko-KR') : Number(runVal.toFixed(4)).toLocaleString('ko-KR');
+        const b = document.createElement('span');
+        b.className = 'calc-badge' + (calcSign === -1 ? ' minus' : '');
+        b.textContent = (calcSign === -1 ? '(-) ' : '') + fmtRun;
+        row.appendChild(b);
+      }
       wrap.appendChild(row);
       list.appendChild(wrap);
     });
