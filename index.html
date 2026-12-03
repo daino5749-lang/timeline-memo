@@ -2401,7 +2401,7 @@
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => switchTab(b.dataset.tab));
   });
-  const tabBarInner = document.querySelector('.tab-bar-inner');
+  const tabBarInner = document.querySelector('.bottom-tabs-inner');
   if (tabBarInner) {
     let tbDragging = false, tbStartX = 0, tbMoved = false, tbHoverIdx = 0;
     tabBarInner.addEventListener('touchstart', (e) => {
