@@ -1625,13 +1625,27 @@
     return localStorage.getItem(CFG_LAST_BACKUP_KEY) || '';
   }
   function getBackupHistory() {
-    try { const arr = JSON.parse(localStorage.getItem(CFG_BACKUP_HISTORY_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch { return []; }
+    try {
+      const arr = JSON.parse(localStorage.getItem(CFG_BACKUP_HISTORY_KEY) || '[]');
+      if (!Array.isArray(arr)) return [];
+      const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const filtered = arr.filter(item => {
+        const m = String(item).match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+        if (!m) return true;
+        const ts = new Date(`${m[1]}T${m[2]}:00`).getTime();
+        return isNaN(ts) || ts >= cutoff;
+      });
+      if (filtered.length !== arr.length) {
+        localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(filtered));
+      }
+      return filtered;
+    } catch { return []; }
   }
   function recordBackupNow(kindLabel = '.json') {
     const n = new Date();
     const s = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
     localStorage.setItem(CFG_LAST_BACKUP_KEY, s);
-    const hist = [`${s} (${kindLabel})`, ...getBackupHistory()].slice(0, 10);
+    const hist = [`${s} (${kindLabel})`, ...getBackupHistory()];
     localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(hist));
     updateBackupReminderUI();
     if (currentTab === 'settings') render();
@@ -3680,13 +3694,41 @@
       const bkHist = getBackupHistory();
       if (bkHist.length) {
         const listEl = document.createElement('div');
-        listEl.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-sub);background:var(--surface-soft);padding:9px 11px;border-radius:10px;';
-        bkHist.forEach(item => {
+        listEl.style.cssText = 'display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-sub);background:var(--surface-soft);padding:9px 11px;border-radius:10px;';
+        bkHist.forEach((item, idx) => {
           const row = document.createElement('div');
-          row.textContent = '• ' + item;
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+          const txt = document.createElement('span');
+          txt.textContent = '• ' + item;
+          const delB = document.createElement('button');
+          delB.type = 'button';
+          delB.style.cssText = 'border:none;background:none;color:var(--text-muted);font-size:13px;padding:2px 4px;cursor:pointer;';
+          delB.textContent = '×';
+          delB.addEventListener('click', () => {
+            const cur = getBackupHistory();
+            cur.splice(idx, 1);
+            localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(cur));
+            render();
+          });
+          row.appendChild(txt);
+          row.appendChild(delB);
           listEl.appendChild(row);
         });
+        const clrRow = document.createElement('div');
+        clrRow.style.cssText = 'display:flex;justify-content:flex-end;margin-top:4px;';
+        const clrBtn = document.createElement('button');
+        clrBtn.type = 'button';
+        clrBtn.className = 'btn-ghost';
+        clrBtn.style.cssText = 'padding:4px 9px;font-size:11.5px;color:#c0394f;';
+        clrBtn.textContent = '기록 비우기';
+        clrBtn.addEventListener('click', () => {
+          localStorage.removeItem(CFG_BACKUP_HISTORY_KEY);
+          render();
+          showToast('백업 기록을 비웠어요');
+        });
+        clrRow.appendChild(clrBtn);
         card6.appendChild(listEl);
+        card6.appendChild(clrRow);
       }
       main.appendChild(card6);
 
