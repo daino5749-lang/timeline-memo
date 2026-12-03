@@ -3575,7 +3575,14 @@
     mainEl.classList.add(newIdx > oldIdx ? 'slide-next' : 'slide-prev');
   }
   document.querySelectorAll('.tab-btn').forEach(b => {
-    b.addEventListener('click', () => switchTab(b.dataset.tab));
+    b.addEventListener('click', () => {
+      if (b.dataset.tab === 'timeline') {
+        selectedDate = todayStr();
+        highlightMemoId = null;
+        if (currentTab === 'timeline') { render(); return; }
+      }
+      switchTab(b.dataset.tab);
+    });
   });
   const tabBarInner = document.querySelector('.bottom-tabs-inner');
   if (tabBarInner) {
@@ -3606,7 +3613,15 @@
     const endTbDrag = () => {
       if (!tbDragging) return;
       tbDragging = false;
-      if (tbMoved) switchTab(TAB_ORDER[tbHoverIdx]);
+      if (tbMoved) {
+        const targetTab = TAB_ORDER[tbHoverIdx];
+        if (targetTab === 'timeline') {
+          selectedDate = todayStr();
+          highlightMemoId = null;
+          if (currentTab === 'timeline') { updateTabIndicator(); render(); return; }
+        }
+        switchTab(targetTab);
+      }
     };
     tabBarInner.addEventListener('touchend', endTbDrag, { passive: true });
     tabBarInner.addEventListener('touchcancel', () => { tbDragging = false; updateTabIndicator(); render(); }, { passive: true });
