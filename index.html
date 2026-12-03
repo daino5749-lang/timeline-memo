@@ -754,28 +754,30 @@
   .fab-mini-scroll:active { transform: scale(0.9); }
   .fab-mini-scroll svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   @keyframes emoSheetCrumple {
-    0% { opacity: 0.96; transform: scale(1) rotate(0deg); clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%); }
-    35% { opacity: 1; transform: scale(0.76, 0.84) rotate(-5deg); clip-path: polygon(8% 6%, 92% 10%, 96% 88%, 12% 94%); }
-    75% { opacity: 0.9; transform: scale(0.32, 0.36) rotate(14deg); clip-path: polygon(28% 22%, 74% 18%, 82% 76%, 22% 80%); }
-    100% { opacity: 0; transform: scale(0.18) rotate(28deg); clip-path: polygon(42% 38%, 62% 36%, 64% 62%, 38% 64%); }
+    0% { opacity: 1; transform: scale(1, 1) translateY(0) rotate(0deg); border-radius: 6px; filter: brightness(1); }
+    45% { opacity: 0.98; transform: scale(0.54, 0.48) translateY(14px) rotate(-4deg); border-radius: 36px; filter: brightness(0.92); }
+    80% { opacity: 0.72; transform: scale(0.24, 0.24) translateY(36px) rotate(10deg); border-radius: 50%; filter: brightness(0.84); }
+    100% { opacity: 0; transform: scale(0.14, 0.14) translateY(52px) rotate(18deg); border-radius: 50%; }
   }
   @keyframes emoBallDrop {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(-25deg); }
-    28% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(15deg); }
-    60% { opacity: 1; transform: translate(-15%, 45%) scale(0.88) rotate(145deg); }
-    100% { opacity: 0; transform: translate(85px, 230px) scale(0.24) rotate(310deg); }
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.65) rotate(-12deg); }
+    22% { opacity: 1; transform: translate(-50%, -50%) scale(1.02) rotate(6deg); }
+    65% { opacity: 0.95; transform: translate(-22%, 28%) scale(0.82) rotate(88deg); }
+    100% { opacity: 0; transform: translate(78px, 215px) scale(0.26) rotate(190deg); }
   }
   .emo-crumple-sheet {
     position: absolute; inset: 24px 20px 96px; z-index: 20; pointer-events: none;
     background: #ebedf0 url('crumpled-paper.jpg') center/cover no-repeat;
     border-radius: 6px; padding: 24px; color: #242428; font-size: 16px; line-height: 1.75;
     overflow: hidden; white-space: pre-wrap; box-shadow: 0 18px 40px rgba(0,0,0,0.45);
-    animation: emoSheetCrumple 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    will-change: transform, opacity, border-radius;
+    animation: emoSheetCrumple 0.72s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
   }
   .emo-crumple-ball-fly {
-    position: absolute; left: 50%; top: 46%; width: 112px; height: 112px; z-index: 21; pointer-events: none;
+    position: absolute; left: 50%; top: 46%; width: 108px; height: 108px; z-index: 21; pointer-events: none;
     filter: drop-shadow(0 14px 22px rgba(0,0,0,0.55));
-    animation: emoBallDrop 0.68s 0.26s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+    will-change: transform, opacity;
+    animation: emoBallDrop 0.88s 0.36s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
   .emo-crumple-ball-fly img { width: 100%; height: 100%; object-fit: contain; }
   .emo-basket {
@@ -877,44 +879,39 @@
   }
   .emo-letter-backdrop.open { display: flex; }
   @keyframes emoBallUnfoldLead {
-    0% { opacity: 1; transform: translate(-50%, -50%) scale(0.85) rotate(-18deg); }
-    45% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.32) rotate(8deg); }
-    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75) rotate(22deg); }
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(0.88) rotate(-8deg); }
+    55% { opacity: 0.72; transform: translate(-50%, -50%) scale(1.22) rotate(4deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.48) rotate(10deg); }
   }
   @keyframes letterUnfold {
     0% {
       opacity: 0;
-      transform: perspective(900px) scale(0.24, 0.28) rotateX(40deg) rotateY(-18deg) rotate(-10deg);
-      clip-path: polygon(26% 24%, 72% 20%, 80% 72%, 22% 78%);
-      filter: brightness(0.82) contrast(1.18);
+      transform: perspective(1000px) scale(0.36, 0.34) rotateX(18deg) rotate(-5deg);
+      border-radius: 28px;
+      filter: brightness(0.9);
     }
-    32% {
-      opacity: 0.85;
-      transform: perspective(900px) scale(0.58, 0.52) rotateX(20deg) rotateY(8deg) rotate(3deg);
-      clip-path: polygon(12% 10%, 88% 8%, 94% 88%, 8% 92%);
-      filter: brightness(0.92) contrast(1.1);
-    }
-    68% {
-      opacity: 1;
-      transform: perspective(900px) scale(0.96, 0.98) rotateX(4deg) rotateY(-2deg) rotate(-0.5deg);
-      clip-path: polygon(2% 1%, 98% 2%, 99% 98%, 1% 99%);
-      filter: brightness(0.98) contrast(1.03);
+    45% {
+      opacity: 0.94;
+      transform: perspective(1000px) scale(0.78, 0.74) rotateX(7deg) rotate(1.5deg);
+      border-radius: 12px;
+      filter: brightness(0.96);
     }
     100% {
       opacity: 1;
-      transform: perspective(900px) scale(1, 1) rotateX(0deg) rotateY(0deg) rotate(0deg);
-      clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+      transform: perspective(1000px) scale(1, 1) rotateX(0deg) rotate(0deg);
+      border-radius: 3px;
       filter: brightness(1);
     }
   }
   @keyframes letterTextReveal {
-    0%, 42% { opacity: 0; transform: scale(0.96); }
-    100% { opacity: 1; transform: scale(1); }
+    0%, 40% { opacity: 0; }
+    100% { opacity: 1; }
   }
   .emo-unfold-ball-ghost {
-    position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; pointer-events: none; z-index: 12;
-    filter: drop-shadow(0 16px 28px rgba(0,0,0,0.55));
-    animation: emoBallUnfoldLead 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; pointer-events: none; z-index: 12;
+    filter: drop-shadow(0 16px 28px rgba(0,0,0,0.5));
+    will-change: transform, opacity;
+    animation: emoBallUnfoldLead 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .emo-letter-paper {
     width: 100%; max-width: 340px; min-height: 360px; max-height: 72vh; overflow-y: auto;
@@ -924,10 +921,11 @@
     border-radius: 3px;
     display: flex; flex-direction: column;
     transform-origin: center center;
-    animation: letterUnfold 0.86s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform, opacity, border-radius;
+    animation: letterUnfold 0.76s 0.08s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .emo-letter-paper .emo-letter-text, .emo-letter-paper .emo-letter-time {
-    animation: letterTextReveal 0.85s ease-out both;
+    animation: letterTextReveal 0.72s ease-out both;
   }
   @keyframes emoBurnPaper {
     0% { filter: brightness(1); transform: scale(1); opacity: 1; }
@@ -1561,7 +1559,7 @@
 
   <!-- Crumpled Paper Letter Viewer -->
   <div class="emo-letter-backdrop" id="emoLetterModal">
-    <div class="emo-letter-paper">
+    <div class="emo-letter-paper" id="emoLetterPaperEl">
       <button class="emo-letter-close" id="emoLetterCloseBtn" type="button">✕</button>
       <div class="emo-letter-time" id="emoLetterTime"></div>
       <div class="emo-letter-text" id="emoLetterText"></div>
@@ -1569,6 +1567,7 @@
         <button type="button" id="emoBurnOneBtn" style="border:none;border-radius:10px;padding:7px 12px;background:rgba(217,83,111,0.14);color:#c23b56;font-size:12.5px;font-weight:700;cursor:pointer;">이 종이만 태우기 🔥</button>
       </div>
     </div>
+    <canvas id="emoLetterFireCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;"></canvas>
   </div>
 
   <!-- Burn Confirm Modal -->
@@ -4697,8 +4696,8 @@
       if (changedPos) saveEmos(list);
     }
 
-    function playFireEffect(onDone) {
-      const canvas = document.getElementById('emoFireCanvas');
+    function playFireEffect(onDone, canvasId = 'emoFireCanvas') {
+      const canvas = document.getElementById(canvasId);
       if (!canvas) { onDone(); return; }
       const rect = canvas.getBoundingClientRect();
       canvas.width = rect.width || window.innerWidth;
@@ -4830,17 +4829,23 @@
         saveEmos([{ id: 'emo_' + Date.now(), text: txt, time: stamp, variant: vIdx }, ...loadEmos()]);
         textInp.value = '';
         showBin();
-      }, 940);
+      }, 1220);
     });
 
     document.getElementById('emoLetterCloseBtn').addEventListener('click', () => letterModal.classList.remove('open'));
     letterModal.addEventListener('click', (e) => { if (e.target === letterModal) letterModal.classList.remove('open'); });
     document.getElementById('emoBurnOneBtn').addEventListener('click', () => {
       if (!activeLetterId) return;
-      saveEmos(loadEmos().filter(x => x.id !== activeLetterId));
-      activeLetterId = null;
-      letterModal.classList.remove('open');
-      renderBin();
+      const targetId = activeLetterId;
+      const paperEl = document.getElementById('emoLetterPaperEl');
+      if (paperEl) paperEl.classList.add('emo-burn-anim');
+      playFireEffect(() => {
+        if (paperEl) paperEl.classList.remove('emo-burn-anim');
+        saveEmos(loadEmos().filter(x => x.id !== targetId));
+        activeLetterId = null;
+        letterModal.classList.remove('open');
+        renderBin();
+      }, 'emoLetterFireCanvas');
     });
 
     document.getElementById('emoBurnAllBtn').addEventListener('click', () => {
