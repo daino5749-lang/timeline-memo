@@ -2665,20 +2665,51 @@
           card.appendChild(body);
         }
         if (Array.isArray(m.photos) && m.photos.length) {
+          const hidePhotos = !isSearch && (localStorage.getItem('cfg_hide_timeline_photos') ?? '1') === '1';
+          if (!window.revealedPhotoMemoIds) window.revealedPhotoMemoIds = new Set();
+          const isRevealed = !hidePhotos || window.revealedPhotoMemoIds.has(m.id);
+
           const pWrap = document.createElement('div');
           pWrap.className = 'memo-photos';
-          m.photos.forEach(src => {
-            const im = document.createElement('img');
-            im.className = 'memo-photo-thumb';
-            im.src = src;
-            im.alt = '첨부 사진';
-            im.addEventListener('click', (e) => {
+          if (!isRevealed) {
+            const revBtn = document.createElement('button');
+            revBtn.type = 'button';
+            revBtn.className = 'act-btn';
+            revBtn.style.cssText = 'font-size:11.5px;padding:4px 9px;border-radius:10px;';
+            revBtn.textContent = m.photos.length > 1 ? `📷 사진 ${m.photos.length}장 보기` : '📷 사진 보기';
+            revBtn.addEventListener('click', (e) => {
               e.stopPropagation();
-              document.getElementById('lightboxImg').src = src;
-              document.getElementById('lightbox').classList.add('open');
+              window.revealedPhotoMemoIds.add(m.id);
+              render();
             });
-            pWrap.appendChild(im);
-          });
+            pWrap.appendChild(revBtn);
+          } else {
+            m.photos.forEach(src => {
+              const im = document.createElement('img');
+              im.className = 'memo-photo-thumb';
+              im.src = src;
+              im.alt = '첨부 사진';
+              im.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.getElementById('lightboxImg').src = src;
+                document.getElementById('lightbox').classList.add('open');
+              });
+              pWrap.appendChild(im);
+            });
+            if (hidePhotos) {
+              const hideBtn = document.createElement('button');
+              hideBtn.type = 'button';
+              hideBtn.className = 'act-btn';
+              hideBtn.style.cssText = 'font-size:11px;padding:3px 7px;align-self:flex-end;opacity:0.75;';
+              hideBtn.textContent = '숨기기';
+              hideBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                window.revealedPhotoMemoIds.delete(m.id);
+                render();
+              });
+              pWrap.appendChild(hideBtn);
+            }
+          }
           card.appendChild(pWrap);
         }
 
@@ -3661,6 +3692,21 @@
         fRow.appendChild(resetFontBtn);
       }
       card5.appendChild(fRow);
+
+      const hidePhotoRow = document.createElement('label');
+      hidePhotoRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;';
+      const hidePhotoChk = document.createElement('input');
+      hidePhotoChk.type = 'checkbox';
+      hidePhotoChk.checked = (localStorage.getItem('cfg_hide_timeline_photos') ?? '1') === '1';
+      hidePhotoChk.style.cssText = 'width:17px;height:17px;accent-color:var(--accent);';
+      hidePhotoChk.addEventListener('change', () => {
+        localStorage.setItem('cfg_hide_timeline_photos', hidePhotoChk.checked ? '1' : '0');
+        showToast(hidePhotoChk.checked ? '타임라인에서 사진을 숨겼어요' : '타임라인에서 사진이 바로 보여요');
+      });
+      hidePhotoRow.appendChild(hidePhotoChk);
+      hidePhotoRow.appendChild(document.createTextNode('타임라인에서 사진 숨기기 (누르면 보기)'));
+      card5.appendChild(hidePhotoRow);
+
       main.appendChild(card5);
 
       const card6 = document.createElement('div');
@@ -4120,7 +4166,10 @@
           const img = document.createElement('img');
           img.src = src;
           img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-          img.addEventListener('click', () => openPhotoModal(src));
+          img.addEventListener('click', () => {
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightbox').classList.add('open');
+          });
           const badge = document.createElement('div');
           badge.style.cssText = 'position:absolute;left:4px;bottom:4px;right:4px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,0.52);color:#fff;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;';
           badge.textContent = m.date.slice(5).replace('-', '.') + (m.text ? ' · ' + m.text.slice(0, 8) : '');
