@@ -2076,8 +2076,12 @@
       btn.innerHTML = `<span class="cal-num">${dt.getDate()}</span><span class="cal-dot"></span>`;
       btn.addEventListener('click', () => {
         selectedDate = dStr;
-        currentTab = 'timeline';
-        render();
+        highlightMemoId = null;
+        if (currentTab !== 'timeline') {
+          switchTab('timeline');
+        } else {
+          render();
+        }
       });
       grid.appendChild(btn);
     });
