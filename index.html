@@ -2978,6 +2978,7 @@
       addB.className = 'btn-primary';
       addB.style.padding = '8px 14px';
       addB.textContent = '추가';
+      addB.style.whiteSpace = 'nowrap';
       addB.addEventListener('click', () => {
         const v = newInp.value.trim();
         if (!v) return;
@@ -2988,64 +2989,18 @@
       addRow.appendChild(newInp);
       addRow.appendChild(addB);
       card1.appendChild(addRow);
-      main.appendChild(card1);
 
-      const card2 = document.createElement('div');
-      card2.className = 'panel-card';
       const label = document.createElement('label');
       label.className = 'toggle-row';
+      label.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid var(--border);';
       label.innerHTML = '<span>빠른 버튼 누르면 바로 타임라인에 등록<br><small style="color:var(--text-muted)">끄면 입력창에 숫자만 채워져요</small></span>';
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = isInstantMode();
       chk.addEventListener('change', (e) => setInstantMode(e.target.checked));
       label.appendChild(chk);
-      card2.appendChild(label);
-      main.appendChild(card2);
-
-      const card3 = document.createElement('div');
-      card3.className = 'panel-card';
-      card3.innerHTML = '<div class="panel-title">데이터 백업 및 불러오기</div>';
-      const bRow = document.createElement('div');
-      bRow.className = 'backup-row';
-
-      const expStamp = (() => { const n = new Date(); return `${todayStr(n)}_${String(n.getHours()).padStart(2,'0')}.${String(n.getMinutes()).padStart(2,'0')}`; })();
-      const dlBtn = document.createElement('a');
-      dlBtn.className = 'backup-btn';
-      dlBtn.download = `Memo_${expStamp}.txt`;
-      dlBtn.href = document.getElementById('exportTxtLink').href || '#';
-      dlBtn.textContent = '텍스트 (.txt)';
-      bRow.appendChild(dlBtn);
-
-      const dlJsonBtn = document.createElement('a');
-      dlJsonBtn.className = 'backup-btn';
-      dlJsonBtn.download = `Memo_${expStamp}.json`;
-      dlJsonBtn.href = document.getElementById('exportJsonLink').href || '#';
-      dlJsonBtn.textContent = '사진 포함 (.json)';
-      bRow.appendChild(dlJsonBtn);
-
-      const fileInp = document.createElement('input');
-      fileInp.type = 'file';
-      fileInp.accept = '.txt,.json,text/plain,application/json';
-      fileInp.style.display = 'none';
-      fileInp.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => importMemosFromText(String(reader.result || ''));
-        reader.readAsText(file, 'UTF-8');
-        fileInp.value = '';
-      });
-
-      const impBtn = document.createElement('button');
-      impBtn.type = 'button';
-      impBtn.className = 'backup-btn';
-      impBtn.textContent = '백업 불러오기';
-      impBtn.addEventListener('click', () => fileInp.click());
-      bRow.appendChild(impBtn);
-      bRow.appendChild(fileInp);
-      card3.appendChild(bRow);
-      main.appendChild(card3);
+      card1.appendChild(label);
+      main.appendChild(card1);
 
       const card4 = document.createElement('div');
       card4.className = 'panel-card';
