@@ -11,20 +11,25 @@
 <title>타임라인 메모</title>
 <style>
   :root {
-    --bg: #ecebec;
-    --header-bg: #ffffff;
-    --surface: #ffffff;
-    --surface-soft: #f5f2f4;
-    --border: #e6dfe4;
+    --bg: #f4eef3;
+    --bg-grad: radial-gradient(circle at 12% 10%, rgba(255, 206, 224, 0.55), transparent 45%),
+               radial-gradient(circle at 88% 22%, rgba(215, 222, 255, 0.45), transparent 45%),
+               radial-gradient(circle at 50% 85%, rgba(255, 232, 214, 0.5), transparent 50%),
+               #f3eef2;
+    --header-bg: rgba(255, 255, 255, 0.64);
+    --surface: rgba(255, 255, 255, 0.68);
+    --surface-soft: rgba(255, 255, 255, 0.52);
+    --border: rgba(255, 255, 255, 0.78);
+    --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 18px rgba(85, 45, 70, 0.07);
     --text: #1f1b24;
-    --text-sub: #6d6475;
-    --text-muted: #a399ab;
+    --text-sub: #665d6e;
+    --text-muted: #9b90a3;
     --accent: #ef9cb8;
     --accent-deep: #df779c;
-    --accent-soft: #fdecf2;
+    --accent-soft: rgba(239, 156, 184, 0.2);
     --accent-text: #b84a72;
     --danger: #d9536f;
-    --shadow: 0 2px 8px rgba(45, 25, 38, 0.05);
+    --shadow: 0 4px 16px rgba(60, 30, 50, 0.06);
     --memo-font-size: 15px;
     --memo-gap: 10px;
     --custom-font: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -62,19 +67,23 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #141216;
-      --header-bg: #1d1a20;
-      --surface: #252129;
-      --surface-soft: #2e2933;
-      --border: #3a3340;
+      --bg-grad: radial-gradient(circle at 12% 10%, rgba(160, 82, 120, 0.25), transparent 45%),
+                 radial-gradient(circle at 88% 22%, rgba(88, 102, 165, 0.22), transparent 45%),
+                 #141216;
+      --header-bg: rgba(30, 26, 35, 0.65);
+      --surface: rgba(42, 37, 48, 0.66);
+      --surface-soft: rgba(54, 48, 62, 0.55);
+      --border: rgba(255, 255, 255, 0.14);
+      --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 20px rgba(0, 0, 0, 0.35);
       --text: #f3eef5;
       --text-sub: #b5aab9;
       --text-muted: #7c7185;
       --accent: #e889aa;
       --accent-deep: #ee9bb8;
-      --accent-soft: rgba(232, 137, 170, 0.16);
+      --accent-soft: rgba(232, 137, 170, 0.2);
       --accent-text: #f5b3cb;
       --danger: #f0718a;
-      --shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     }
     :root[data-theme="yellow"] {
       --accent: #e3bc6d;
@@ -112,11 +121,13 @@
   html, body {
     margin: 0;
     padding: 0;
-    background: var(--bg);
+    background: var(--bg-grad);
+    background-attachment: fixed;
     color: var(--text);
     font-family: var(--custom-font);
     line-height: 1.45;
     min-height: 100dvh;
+    overflow-x: hidden;
   }
 
   .app {
@@ -125,7 +136,7 @@
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    background: var(--bg);
+    background: transparent;
   }
 
   /* Top Header + Calendar */
@@ -134,7 +145,10 @@
     top: 0;
     z-index: 20;
     background: var(--header-bg);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
     border-bottom: 1px solid var(--border);
+    box-shadow: var(--glass-edge);
   }
   .top-bar {
     display: flex;
@@ -308,7 +322,19 @@
   .content {
     flex: 1;
     padding: 14px 14px calc(134px + env(safe-area-inset-bottom));
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
   }
+  .content.dragging { transition: none; }
+  @keyframes slideInRight {
+    from { opacity: 0; transform: translateX(36px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideInLeft {
+    from { opacity: 0; transform: translateX(-36px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .slide-next { animation: slideInRight 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+  .slide-prev { animation: slideInLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
   @media (min-width: 760px) {
     .content { padding: 18px 24px calc(134px + env(safe-area-inset-bottom)); }
   }
@@ -362,14 +388,16 @@
     flex-shrink: 0;
     margin-top: 6px;
     background: var(--surface);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
     color: var(--text-sub);
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 500;
     padding: 3px 8px;
     border-radius: 999px;
-    box-shadow: var(--shadow);
-    border: none;
+    border: 1px solid var(--border);
+    box-shadow: var(--glass-edge);
     cursor: pointer;
   }
   .time-edit-inline {
@@ -406,11 +434,14 @@
   }
   .bubble-card {
     background: var(--surface);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     color: var(--text);
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 8px 13px;
     font-size: var(--memo-font-size);
-    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    box-shadow: var(--glass-edge);
     max-width: calc(100% - 64px);
     word-break: break-word;
     white-space: pre-wrap;
@@ -633,14 +664,16 @@
     min-width: 48px;
     padding: 0 16px;
     border-radius: 999px;
-    border: 1px solid rgba(239, 156, 184, 0.5);
+    border: 1px solid var(--border);
     background: var(--header-bg);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     color: var(--accent-text);
     font-size: 16px;
     font-weight: 700;
     font-family: "JetBrains Mono", Pretendard, sans-serif;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--glass-edge);
     transition: transform 0.08s ease;
   }
   .quick-btn:active { transform: scale(0.92); }
@@ -649,7 +682,7 @@
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.55);
     background: var(--accent);
     color: #fff;
     font-size: 28px;
@@ -658,7 +691,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(223, 119, 156, 0.38);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px rgba(223, 119, 156, 0.36);
     flex-shrink: 0;
   }
   .fab-add:active { transform: scale(0.94); }
@@ -671,6 +704,8 @@
     bottom: 0;
     z-index: 30;
     background: var(--header-bg);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
     border-top: 1px solid var(--border);
     padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
   }
@@ -2130,29 +2165,52 @@
 
   // Main timeline horizontal swipe on empty area (left = next day, right = prev day)
   const mainEl = document.getElementById('mainContent');
-  let dayStartX = 0, dayStartY = 0, daySwipeAllowed = false;
+  let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   mainEl.addEventListener('touchstart', (e) => {
     if (currentTab !== 'timeline' || e.touches.length !== 1) { daySwipeAllowed = false; return; }
     if (e.target.closest('.swipe-wrap')) { daySwipeAllowed = false; return; }
     dayStartX = e.touches[0].clientX;
     dayStartY = e.touches[0].clientY;
+    dayDx = 0;
+    dayHorizontal = null;
     daySwipeAllowed = true;
   }, { passive: true });
-  mainEl.addEventListener('touchend', (e) => {
-    if (!daySwipeAllowed || !e.changedTouches.length) return;
+  mainEl.addEventListener('touchmove', (e) => {
+    if (!daySwipeAllowed) return;
+    const cx = e.touches[0].clientX - dayStartX;
+    const cy = e.touches[0].clientY - dayStartY;
+    if (dayHorizontal === null && (Math.abs(cx) > 10 || Math.abs(cy) > 10)) {
+      dayHorizontal = Math.abs(cx) > Math.abs(cy);
+      if (dayHorizontal) mainEl.classList.add('dragging');
+    }
+    if (!dayHorizontal) return;
+    dayDx = Math.max(-90, Math.min(90, cx * 0.65));
+    mainEl.style.transform = `translateX(${dayDx}px)`;
+    mainEl.style.opacity = String(Math.max(0.55, 1 - Math.abs(dayDx) / 160));
+  }, { passive: true });
+  const endDaySwipe = () => {
+    if (!daySwipeAllowed) return;
     daySwipeAllowed = false;
-    const dx = e.changedTouches[0].clientX - dayStartX;
-    const dy = e.changedTouches[0].clientY - dayStartY;
-    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    mainEl.classList.remove('dragging');
+    mainEl.style.transform = '';
+    mainEl.style.opacity = '';
+    if (dayHorizontal && Math.abs(dayDx) > 38) {
+      const goNext = dayDx < 0;
       const dt = parseDate(selectedDate);
-      dt.setDate(dt.getDate() + (dx < 0 ? 1 : -1));
+      dt.setDate(dt.getDate() + (goNext ? 1 : -1));
       selectedDate = todayStr(dt);
       activeMemoId = null;
       editingId = null;
+      editingTimeId = null;
       confirmDeleteId = null;
+      mainEl.classList.remove('slide-next', 'slide-prev');
       render();
+      void mainEl.offsetWidth;
+      mainEl.classList.add(goNext ? 'slide-next' : 'slide-prev');
     }
-  }, { passive: true });
+  };
+  mainEl.addEventListener('touchend', endDaySwipe, { passive: true });
+  mainEl.addEventListener('touchcancel', endDaySwipe, { passive: true });
 
   document.getElementById('toastUndoBtn').addEventListener('click', () => {
     if (!lastDeletedMemo) return;
