@@ -1191,6 +1191,33 @@
     gap: 6px;
     flex-shrink: 0;
   }
+  .confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(0, 0, 0, 0.34);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .confirm-backdrop.open { display: flex; }
+  .confirm-box {
+    width: 100%;
+    max-width: 310px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 16px 14px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+    text-align: center;
+  }
+  .confirm-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .confirm-desc { font-size: 13px; color: var(--text-sub); line-height: 1.45; margin-bottom: 14px; }
+  .confirm-btns { display: flex; gap: 8px; }
+  .confirm-btns button { flex: 1; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -1273,6 +1300,17 @@
     <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 9px;">해제</button>
     <button class="btn-ghost" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 9px;">닫기</button>
     <button class="btn-primary" id="calcSaveBtn" type="button" style="font-size:12px;padding:6px 13px;">입력</button>
+  </div>
+</div>
+
+<div class="confirm-backdrop" id="confirmModal">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirmTitle">확인</div>
+    <div class="confirm-desc" id="confirmDesc"></div>
+    <div class="confirm-btns">
+      <button type="button" class="btn-ghost" id="confirmCancelBtn" style="border:1px solid var(--border);">취소</button>
+      <button type="button" id="confirmOkBtn" style="border:none;background:var(--danger);color:#fff;">비우기</button>
+    </div>
   </div>
 </div>
 
@@ -3005,9 +3043,21 @@
         clearAllBtn.style.cssText = 'font-size:12px;padding:4px 10px;color:var(--danger);';
         clearAllBtn.textContent = '전체 비우기';
         clearAllBtn.addEventListener('click', () => {
-          trashItems.forEach(t => localStorage.removeItem(TRASH_PREFIX + t.id));
-          render();
-          showToast('휴지통을 비웠어요');
+          const modal = document.getElementById('confirmModal');
+          document.getElementById('confirmTitle').textContent = '휴지통을 모두 비울까요?';
+          document.getElementById('confirmDesc').textContent = `삭제된 메모 ${trashItems.length}건이 영구 삭제되어 복구할 수 없어요.`;
+          modal.classList.add('open');
+          const okBtn = document.getElementById('confirmOkBtn');
+          const cancelBtn = document.getElementById('confirmCancelBtn');
+          const close = () => modal.classList.remove('open');
+          okBtn.onclick = () => {
+            close();
+            trashItems.forEach(t => localStorage.removeItem(TRASH_PREFIX + t.id));
+            render();
+            showToast('휴지통을 비웠어요');
+          };
+          cancelBtn.onclick = close;
+          modal.onclick = (ev) => { if (ev.target === modal) close(); };
         });
         tHead.appendChild(clearAllBtn);
       }
