@@ -1040,11 +1040,28 @@
     pointer-events: none;
     transition: transform 0.18s ease, opacity 0.18s ease;
     opacity: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ptr-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--accent-soft);
+    border-top-color: var(--accent-deep);
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .ptr-indicator.loading .ptr-spinner {
+    animation: ptrSpin 0.65s linear infinite;
+  }
+  @keyframes ptrSpin {
+    to { transform: rotate(360deg); }
   }
 </style>
 </head>
 <body>
-<div class="ptr-indicator" id="ptrIndicator">↻ 놓으면 새로고침</div>
+<div class="ptr-indicator" id="ptrIndicator"><span class="ptr-spinner"></span><span id="ptrText">당겨서 새로고침</span></div>
 <div class="app">
   <div class="top-chrome">
     <div class="top-bar">
@@ -2464,6 +2481,7 @@
   // Pull-to-refresh on main content at scroll top
   const mainEl = document.getElementById('mainContent');
   const ptrEl = document.getElementById('ptrIndicator');
+  const ptrTextEl = document.getElementById('ptrText');
   let ptrStartY = 0, ptrStartX = 0, ptrDy = 0, ptrActive = false;
   mainEl.addEventListener('touchstart', (e) => {
     if (window.scrollY > 2 || e.touches.length !== 1) { ptrActive = false; return; }
@@ -2479,20 +2497,26 @@
     if (dy > 16 && dy > Math.abs(dx) * 1.4) {
       ptrDy = Math.min(110, dy);
       if (ptrEl) {
+        ptrEl.classList.remove('loading');
         ptrEl.style.opacity = String(Math.min(1, (ptrDy - 16) / 55));
         ptrEl.style.transform = `translate(-50%, ${Math.min(54, ptrDy - 46)}px)`;
-        ptrEl.textContent = ptrDy >= 76 ? '↻ 놓으면 새로고침' : '↓ 당겨서 새로고침';
+        if (ptrTextEl) ptrTextEl.textContent = ptrDy >= 76 ? '놓으면 새로고침' : '당겨서 새로고침';
       }
     }
   }, { passive: true });
   const endPtr = () => {
     if (!ptrActive) return;
     ptrActive = false;
-    if (ptrEl) {
+    if (ptrDy >= 76 && ptrEl) {
+      ptrEl.classList.add('loading');
+      ptrEl.style.opacity = '1';
+      ptrEl.style.transform = 'translate(-50%, 50px)';
+      if (ptrTextEl) ptrTextEl.textContent = '새로고침 중...';
+      setTimeout(() => window.location.reload(), 450);
+    } else if (ptrEl) {
       ptrEl.style.opacity = '0';
       ptrEl.style.transform = 'translate(-50%, -60px)';
     }
-    if (ptrDy >= 76) window.location.reload();
     ptrDy = 0;
   };
   mainEl.addEventListener('touchend', endPtr, { passive: true });
