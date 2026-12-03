@@ -787,7 +787,7 @@
     top: 3px;
     left: 3px;
     bottom: 3px;
-    width: calc((100% - 18px) / 4);
+    width: calc((100% - 22px) / 5);
     background: var(--accent-soft);
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -1253,6 +1253,9 @@
     <button class="tab-btn" data-tab="tags" type="button" title="태그">
       <svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
     </button>
+    <button class="tab-btn" data-tab="summary" type="button" title="합계 기록">
+      <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
+    </button>
     <button class="tab-btn" data-tab="search" type="button" title="검색">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
     </button>
@@ -1491,8 +1494,15 @@
   let isDragSelecting = false;
   let dragStartIdx = -1;
   let dragCurrentIds = [];
+  const SUMMARY_START_DATE = '2026-12-03';
+  function isSummaryMemo(text) {
+    return /^\s*합계\b/.test(String(text || ''));
+  }
+  function isPureNumberMemo(text) {
+    return /^\s*[+-]?\d+(?:,\d{3})*(?:\.\d+)?\s*$/.test(String(text || ''));
+  }
   function extractMemoSum(text) {
-    if (!text) return 0;
+    if (!text || isSummaryMemo(text)) return 0;
     const noTags = String(text).replace(/#\S+/g, ' ');
     const matches = noTags.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g);
     if (!matches) return 0;
@@ -1500,6 +1510,85 @@
       const n = Number(s.replace(/,/g, ''));
       return acc + (Number.isFinite(n) ? n : 0);
     }, 0);
+  }
+  const SUMMARY_PREFIX = 'numsum_';
+  function loadDailySummaries() {
+    const list = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(SUMMARY_PREFIX)) {
+        try {
+          const obj = JSON.parse(localStorage.getItem(k));
+          if (obj && obj.date) list.push(obj);
+        } catch {}
+      }
+    }
+    return list.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  function rollupDateNumbers(targetDate) {
+    const all = loadMemos();
+    const dayItems = all.filter(m => m.date === targetDate && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text)));
+    const numItems = dayItems.filter(m => isPureNumberMemo(m.text));
+    if (!dayItems.length) return null;
+    if (numItems.length) {
+      const nums = numItems.map(m => Number(String(m.text).replace(/,/g, '').trim())).filter(n => Number.isFinite(n));
+      let existing = null;
+      try { existing = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate)); } catch {}
+      const prevNums = existing && Array.isArray(existing.nums) ? existing.nums : [];
+      const mergedNums = prevNums.concat(nums);
+      const mergedSum = mergedNums.reduce((a, b) => a + b, 0);
+      localStorage.setItem(SUMMARY_PREFIX + targetDate, JSON.stringify({
+        date: targetDate,
+        nums: mergedNums,
+        sum: mergedSum,
+        updatedAt: new Date().toISOString()
+      }));
+    }
+    dayItems.forEach(m => {
+      try {
+        localStorage.setItem(TRASH_PREFIX + m.id, JSON.stringify({ ...m, deletedAt: new Date().toISOString() }));
+        localStorage.removeItem(MEMO_PREFIX + m.id);
+      } catch {}
+    });
+    return { count: numItems.length, totalRemoved: dayItems.length };
+  }
+  function restoreDateNumbers(targetDate) {
+    let restored = 0;
+    const keysToRestore = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(TRASH_PREFIX)) {
+        try {
+          const obj = JSON.parse(localStorage.getItem(k));
+          if (obj && obj.date === targetDate && (isPureNumberMemo(obj.text) || isSummaryMemo(obj.text))) {
+            keysToRestore.push({ k, obj });
+          }
+        } catch {}
+      }
+    }
+    keysToRestore.forEach(({ k, obj }) => {
+      const { deletedAt, ...clean } = obj;
+      localStorage.setItem(MEMO_PREFIX + clean.id, JSON.stringify(clean));
+      localStorage.removeItem(k);
+      restored++;
+    });
+    localStorage.removeItem(SUMMARY_PREFIX + targetDate);
+    return restored;
+  }
+  function rollupPastNumbers() {
+    const today = todayStr();
+    const dates = new Set();
+    loadMemos().forEach(m => {
+      if (m.date && m.date >= SUMMARY_START_DATE && m.date < today && (!m.photos || !m.photos.length) && (isPureNumberMemo(m.text) || isSummaryMemo(m.text))) {
+        dates.add(m.date);
+      }
+    });
+    let rolled = 0;
+    dates.forEach(d => {
+      const r = rollupDateNumbers(d);
+      if (r && r.totalRemoved) rolled += r.totalRemoved;
+    });
+    return rolled;
   }
   function renderCalcBar(allMemos) {
     const bar = document.getElementById('calcBar');
@@ -2296,6 +2385,88 @@
       return;
     }
 
+    if (currentTab === 'summary') {
+      const topCard = document.createElement('div');
+      topCard.className = 'panel-card';
+      topCard.innerHTML = `
+        <div class="panel-title">일별 숫자 합계 보관함</div>
+        <div style="font-size:12.5px;color:var(--text-sub);line-height:1.5;margin-bottom:10px;">
+          <b>2026년 12월 3일</b> 이후 기록부터 하루가 지나 자정이 넘어가면 숫자 메모와 <b>합계</b> 메모를 타임라인에서 정리해 이곳에 모아 둡니다. (글·사진 메모는 남고, 정리된 숫자도 <b>복구</b>나 휴지통으로 되돌릴 수 있어요)
+        </div>
+      `;
+      const testRow = document.createElement('div');
+      testRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const testBtn = document.createElement('button');
+      testBtn.type = 'button';
+      testBtn.className = 'btn-primary';
+      testBtn.style.cssText = 'font-size:12.5px;padding:7px 12px;';
+      testBtn.textContent = '숫자 마감하기 (테스트)';
+      testBtn.addEventListener('click', () => {
+        const res = rollupDateNumbers(selectedDate);
+        if (!res) {
+          showToast('이 날짜에 정리할 숫자 메모가 없어요');
+          return;
+        }
+        render();
+        showToast(`${selectedDate.slice(5).replace('-', '/')} 숫자 ${res.count}건을 합계 기록으로 넘겼어요`);
+      });
+      testRow.appendChild(testBtn);
+      topCard.appendChild(testRow);
+      main.appendChild(topCard);
+
+      const sums = loadDailySummaries();
+      const listCard = document.createElement('div');
+      listCard.className = 'panel-card';
+      listCard.innerHTML = '<div class="panel-title">날짜별 합계 기록</div>';
+      if (!sums.length) {
+        const em = document.createElement('div');
+        em.style.cssText = 'font-size:13px;color:var(--text-sub);padding:10px 0;';
+        em.textContent = '아직 마감된 숫자 기록이 없어요. 위 "숫자 마감하기 (테스트)" 버튼을 눌러 바로 확인해 볼 수 있어요.';
+        listCard.appendChild(em);
+      } else {
+        sums.forEach(s => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);';
+          const dt = parseDate(s.date);
+          const w = ['일','월','화','수','목','금','토'][dt.getDay()];
+          const left = document.createElement('div');
+          left.style.flex = '1';
+          const fmtSum = Number.isInteger(s.sum) ? s.sum.toLocaleString('ko-KR') : Number(s.sum.toFixed(4)).toLocaleString('ko-KR');
+          const numsStr = (s.nums || []).map(n => n.toLocaleString('ko-KR')).join(', ');
+          left.innerHTML = `
+            <div style="font-size:14px;font-weight:700;color:var(--text);">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w}) · <span style="color:var(--accent-strong);">합계 ${fmtSum}</span></div>
+            <div style="font-size:12.5px;color:var(--text-sub);margin-top:3px;">숫자: ${numsStr || '-'}</div>
+          `;
+          const btns = document.createElement('div');
+          btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
+          const resBtn = document.createElement('button');
+          resBtn.type = 'button';
+          resBtn.className = 'act-btn';
+          resBtn.textContent = '복구';
+          resBtn.addEventListener('click', () => {
+            const cnt = restoreDateNumbers(s.date);
+            render();
+            showToast(cnt ? `숫자 ${cnt}건을 타임라인으로 복구했어요` : '합계 기록을 비웠어요');
+          });
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'act-btn danger';
+          del.textContent = '삭제';
+          del.addEventListener('click', () => {
+            localStorage.removeItem(SUMMARY_PREFIX + s.date);
+            render();
+          });
+          btns.appendChild(resBtn);
+          btns.appendChild(del);
+          row.appendChild(left);
+          row.appendChild(btns);
+          listCard.appendChild(row);
+        });
+      }
+      main.appendChild(listCard);
+      return;
+    }
+
     if (currentTab === 'settings') {
       const card1 = document.createElement('div');
       card1.className = 'panel-card';
@@ -2863,7 +3034,7 @@
   });
 
   // Bottom tabs + Liquid Glass finger drag sliding
-  const TAB_ORDER = ['timeline', 'tags', 'search', 'settings'];
+  const TAB_ORDER = ['timeline', 'tags', 'summary', 'search', 'settings'];
   function updateTabIndicator(customX = null, dragging = false) {
     const ind = document.getElementById('tabIndicator');
     if (!ind) return;
@@ -3144,6 +3315,10 @@
     render();
   });
 
+  rollupPastNumbers();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && rollupPastNumbers() > 0) render();
+  });
   render();
 })();
 </script>
