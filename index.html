@@ -1688,15 +1688,16 @@
         tInp.type = 'time';
         tInp.value = m.time;
         let saved = false;
+        const openedAt = Date.now();
         const commitTime = () => {
-          if (saved) return;
+          if (saved || Date.now() - openedAt < 250) return;
           saved = true;
           editingTimeId = null;
           if (tInp.value && tInp.value !== m.time) updateMemo(m.id, m.date, tInp.value, m.text);
           else render();
         };
-        tInp.addEventListener('change', commitTime);
         tInp.addEventListener('blur', commitTime);
+        tInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitTime(); });
         tBox.appendChild(tInp);
         row.appendChild(tBox);
         setTimeout(() => { tInp.focus(); if (tInp.showPicker) { try { tInp.showPicker(); } catch {} } }, 30);
