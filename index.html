@@ -2077,19 +2077,20 @@
           card.appendChild(acts);
         }
 
-        let lpTimer = null, lpTriggered = false, startY = 0;
+        let lpTimer = null, lpTriggered = false, startY = 0, didDrag = false;
         row.addEventListener('touchstart', (e) => {
           if (e.target && e.target.closest && e.target.closest('.time-pill')) return;
           startY = e.touches[0].clientY;
           lpTriggered = false;
+          didDrag = false;
           if (calcMode) {
-            isDragSelecting = true;
             dragStartIdx = idx;
             return;
           }
           lpTimer = setTimeout(() => {
             lpTriggered = true;
             isDragSelecting = true;
+            didDrag = true;
             dragStartIdx = idx;
             if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} }
             calcMode = true;
@@ -2099,9 +2100,14 @@
           }, 380);
         }, { passive: true });
         row.addEventListener('touchmove', (e) => {
-          if (lpTimer && Math.abs(e.touches[0].clientY - startY) > 10) {
+          const dy = Math.abs(e.touches[0].clientY - startY);
+          if (lpTimer && dy > 10) {
             clearTimeout(lpTimer);
             lpTimer = null;
+          }
+          if (calcMode && !isDragSelecting && dragStartIdx >= 0 && dy > 12) {
+            isDragSelecting = true;
+            didDrag = true;
           }
           if (!isDragSelecting) return;
           e.preventDefault();
@@ -2121,12 +2127,14 @@
           if (isDragSelecting) {
             isDragSelecting = false;
             dragStartIdx = -1;
-            render();
+            if (didDrag) render();
+          } else {
+            dragStartIdx = -1;
           }
         }, { passive: true });
 
         row.addEventListener('click', (e) => {
-          if (lpTriggered) { lpTriggered = false; return; }
+          if (lpTriggered || didDrag) { lpTriggered = false; didDrag = false; return; }
           if (calcMode) {
             const cur = calcSelected.get(m.id);
             if (!cur) calcSelected.set(m.id, 1);
