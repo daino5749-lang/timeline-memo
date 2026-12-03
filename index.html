@@ -2462,6 +2462,7 @@
   updateTabIndicator();
 
   // Pull-to-refresh on main content at scroll top
+  const mainEl = document.getElementById('mainContent');
   const ptrEl = document.getElementById('ptrIndicator');
   let ptrStartY = 0, ptrStartX = 0, ptrDy = 0, ptrActive = false;
   mainEl.addEventListener('touchstart', (e) => {
@@ -2557,7 +2558,6 @@
   document.getElementById('nextDayBtn').addEventListener('click', () => moveDay(1));
 
   // Timeline & Top-bar horizontal swipe (left = next day, right = prev day)
-  const mainEl = document.getElementById('mainContent');
   const topChromeEl = document.querySelector('.top-chrome');
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   function onDayTouchStart(e) {
