@@ -1478,6 +1478,7 @@
   <div class="calc-bar-btns">
     <button class="btn-ghost" id="calcClearBtn" type="button" style="font-size:12px;padding:6px 9px;">해제</button>
     <button class="btn-ghost" id="calcCloseBtn" type="button" style="font-size:12px;padding:6px 9px;">닫기</button>
+    <button id="calcDeleteBtn" type="button" style="font-size:12px;padding:6px 11px;border:none;border-radius:10px;background:#fee2e2;color:#dc2626;font-weight:700;cursor:pointer;font-family:inherit;">삭제</button>
     <button class="btn-primary" id="calcSaveBtn" type="button" style="font-size:12px;padding:6px 13px;">입력</button>
   </div>
 </div>
@@ -4662,6 +4663,28 @@
     calcMode = false;
     calcSelected.clear();
     render();
+  });
+  document.getElementById('calcDeleteBtn').addEventListener('click', () => {
+    const ids = Array.from(calcSelected.keys());
+    if (!ids.length) { showToast('선택한 메모가 없어요'); return; }
+    let deleted = 0;
+    ids.forEach(id => {
+      const raw = localStorage.getItem(MEMO_PREFIX + id);
+      if (raw) {
+        try {
+          const backup = JSON.parse(raw);
+          localStorage.setItem(TRASH_PREFIX + id, JSON.stringify({ ...backup, deletedAt: Date.now() }));
+        } catch {}
+        localStorage.removeItem(MEMO_PREFIX + id);
+        deleted++;
+      }
+    });
+    calcMode = false;
+    calcSelected.clear();
+    confirmDeleteId = null;
+    activeMemoId = null;
+    render();
+    if (deleted) showToast(`${deleted}개 메모를 휴지통으로 보냈어요`);
   });
   document.getElementById('calcSaveBtn').addEventListener('click', () => {
     const allMemos = loadMemos();
