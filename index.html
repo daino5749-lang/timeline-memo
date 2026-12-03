@@ -443,6 +443,18 @@
     word-break: break-word;
     white-space: pre-wrap;
     cursor: pointer;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: transform 0.14s ease;
+  }
+  .bubble-card.calc-plus, .bubble-card.calc-minus {
+    animation: calcPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes calcPop {
+    0% { transform: scale(0.94); }
+    60% { transform: scale(1.04); }
+    100% { transform: scale(1); }
   }
   .bubble-card.num-only {
     font-weight: 500;
@@ -2048,11 +2060,12 @@
           lpTriggered = false;
           lpTimer = setTimeout(() => {
             lpTriggered = true;
+            if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} }
             calcMode = true;
             calcSelected.set(m.id, 1);
             activeMemoId = null;
             render();
-          }, 480);
+          }, 420);
         }, { passive: true });
         card.addEventListener('touchmove', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
         card.addEventListener('touchend', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
