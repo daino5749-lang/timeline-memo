@@ -1535,7 +1535,8 @@
   let dragCurrentIds = [];
   const SUMMARY_START_DATE = '2026-12-03';
   function isSummaryMemo(text) {
-    return /^\s*합계\b/.test(String(text || ''));
+    const t = String(text || '').trim();
+    return t === '합계' || /^합계[\s:0-9.,-]/.test(t);
   }
   function isPureNumberMemo(text) {
     return /^\s*[+-]?\d+(?:,\d{3})*(?:\.\d+)?\s*$/.test(String(text || ''));
@@ -1545,14 +1546,17 @@
     const cleaned = String(text)
       .replace(/#\S+/g, ' ')
       .replace(/\d{1,2}:\d{2}/g, ' ')
-      .replace(/\d+\s*(년|월|일|시|분|초)/g, ' ');
-    const matches = cleaned.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g);
-    if (!matches) return 0;
-    return matches.reduce((acc, s) => {
-      const n = Number(s.replace(/,/g, ''));
-      if (!Number.isFinite(n) || Math.abs(n) >= 100) return acc;
-      return acc + n;
-    }, 0);
+      .replace(/\d+[.\-/~]\d+(?:[.\-/~]\d+)*/g, ' ')
+      .replace(/\d+\s*(년|월|일|시|분|초|개|번|명|살|층|원|만|천|배|회|차|화|편|권|장|잔|병|봉|팩|kg|g|ml|L|km|m|cm|mm|px|%)/gi, ' ');
+    const tokens = cleaned.trim().split(/\s+/);
+    let sum = 0;
+    for (const tok of tokens) {
+      if (/^[+]?\d{1,2}$/.test(tok)) {
+        const n = Number(tok);
+        if (n > 0 && n < 100) sum += n;
+      }
+    }
+    return sum;
   }
   function isCountableMemo(text) {
     return !isSummaryMemo(text) && extractMemoSum(text) > 0;
@@ -1634,6 +1638,7 @@
           : (s.nums || []).map(n => ({ time: '12:00', val: n }));
         const [yy, mm, dd] = targetDate.split('-').map(Number);
         entryList.forEach((e, i) => {
+          if (e.rawText && isSummaryMemo(e.rawText)) return;
           const t = e.time || '12:00';
           const [hh, min] = t.split(':').map(Number);
           const id = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
