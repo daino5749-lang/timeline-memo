@@ -343,6 +343,40 @@
     padding: 3px 8px;
     border-radius: 999px;
     box-shadow: var(--shadow);
+    border: none;
+    cursor: pointer;
+  }
+  .time-edit-inline {
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface);
+    padding: 3px 6px;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .time-edit-inline input[type="time"] {
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 2px 5px;
+    font-size: 12px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    outline: none;
+  }
+  .time-edit-inline button {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
   }
   .bubble-card {
     background: var(--surface);
@@ -935,6 +969,7 @@
   let monthExpanded = false;
   let activeMemoId = null;
   let editingId = null;
+  let editingTimeId = null;
   let confirmDeleteId = null;
   let editingQuickIdx = null;
   let selectedTag = null;
@@ -1317,10 +1352,39 @@
         row.addEventListener('touchcancel', endSwipe);
       }
 
-      const pill = document.createElement('span');
-      pill.className = 'time-pill';
-      pill.textContent = m.time;
-      row.appendChild(pill);
+      if (editingTimeId === m.id) {
+        const tBox = document.createElement('div');
+        tBox.className = 'time-edit-inline';
+        const tInp = document.createElement('input');
+        tInp.type = 'time';
+        tInp.value = m.time;
+        const okB = document.createElement('button');
+        okB.type = 'button';
+        okB.textContent = '확인';
+        okB.addEventListener('click', (e) => {
+          e.stopPropagation();
+          editingTimeId = null;
+          if (tInp.value) updateMemo(m.id, m.date, tInp.value, m.text);
+          else render();
+        });
+        tBox.appendChild(tInp);
+        tBox.appendChild(okB);
+        row.appendChild(tBox);
+      } else {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'time-pill';
+        pill.textContent = m.time;
+        pill.title = '눌러서 시간 수정';
+        pill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          editingTimeId = m.id;
+          editingId = null;
+          activeMemoId = null;
+          render();
+        });
+        row.appendChild(pill);
+      }
 
       const card = document.createElement('div');
       const isNum = /^[0-9]+(\.[0-9]+)?$/.test(m.text.trim());
