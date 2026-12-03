@@ -2995,16 +2995,17 @@
       const bRow = document.createElement('div');
       bRow.className = 'backup-row';
 
+      const expStamp = (() => { const n = new Date(); return `${todayStr(n)}_${String(n.getHours()).padStart(2,'0')}.${String(n.getMinutes()).padStart(2,'0')}`; })();
       const dlBtn = document.createElement('a');
       dlBtn.className = 'backup-btn';
-      dlBtn.download = 'timeline-memo.txt';
+      dlBtn.download = `Memo_${expStamp}.txt`;
       dlBtn.href = document.getElementById('exportTxtLink').href || '#';
       dlBtn.textContent = '텍스트 (.txt)';
       bRow.appendChild(dlBtn);
 
       const dlJsonBtn = document.createElement('a');
       dlJsonBtn.className = 'backup-btn';
-      dlJsonBtn.download = 'timeline-memo-backup.json';
+      dlJsonBtn.download = `Memo_${expStamp}.json`;
       dlJsonBtn.href = document.getElementById('exportJsonLink').href || '#';
       dlJsonBtn.textContent = '사진 포함 (.json)';
       bRow.appendChild(dlJsonBtn);
@@ -3480,6 +3481,8 @@
   }
 
   function updateExport(allMemos) {
+    const now = new Date();
+    const stamp = `${todayStr(now)}_${String(now.getHours()).padStart(2,'0')}.${String(now.getMinutes()).padStart(2,'0')}`;
     const lines = allMemos.map(m => `[${m.date} ${m.time}] ${m.text}`);
     const txtBlob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const txtLink = document.getElementById('exportTxtLink');
@@ -3487,6 +3490,7 @@
     const txtUrl = URL.createObjectURL(txtBlob);
     txtLink.dataset.url = txtUrl;
     txtLink.href = txtUrl;
+    txtLink.download = `Memo_${stamp}.txt`;
 
     const jsonBlob = new Blob([JSON.stringify(allMemos)], { type: 'application/json;charset=utf-8' });
     const jsonLink = document.getElementById('exportJsonLink');
@@ -3494,6 +3498,7 @@
     const jsonUrl = URL.createObjectURL(jsonBlob);
     jsonLink.dataset.url = jsonUrl;
     jsonLink.href = jsonUrl;
+    jsonLink.download = `Memo_${stamp}.json`;
   }
 
   function render() {
