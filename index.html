@@ -917,9 +917,9 @@
     <div class="top-bar">
       <button class="date-title-btn" id="dateTitleBtn" type="button">12월 3일 (목)</button>
       <div class="top-icons">
-        <a class="icon-btn" id="exportBtn" download="timeline-memo.txt" href="#" title="내보내기">
+        <button class="icon-btn" id="exportBtn" type="button" title="내보내기">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        </a>
+        </button>
         <input type="file" id="topImportInput" accept=".txt,.json,text/plain,application/json" style="display:none;">
         <button class="icon-btn" id="topImportBtn" type="button" title="백업 불러오기">
           <svg viewBox="0 0 24 24"><path d="M12 15V3m0 12l-4-4m4 4l4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -978,6 +978,17 @@
 
 <div class="lightbox" id="lightbox">
   <img id="lightboxImg" src="" alt="사진">
+</div>
+
+<div class="sheet-backdrop" id="exportSheet">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <span>내 파일로 내보내기</span>
+      <button class="btn-ghost" id="closeExportSheetBtn" type="button">닫기</button>
+    </div>
+    <a class="btn-primary" id="exportJsonLink" download="timeline-memo-backup.json" href="#" style="text-align:center;text-decoration:none;">사진 포함 전체 백업 (.json)</a>
+    <a class="btn-ghost" id="exportTxtLink" download="timeline-memo.txt" href="#" style="text-align:center;text-decoration:none;padding:10px 16px;">글자만 저장 (.txt)</a>
+  </div>
 </div>
 
 <div class="sheet-backdrop" id="composerSheet">
@@ -1833,16 +1844,14 @@
       const dlBtn = document.createElement('a');
       dlBtn.className = 'backup-btn';
       dlBtn.download = 'timeline-memo.txt';
-      dlBtn.href = document.getElementById('exportBtn').href || '#';
+      dlBtn.href = document.getElementById('exportTxtLink').href || '#';
       dlBtn.textContent = '텍스트 (.txt)';
       bRow.appendChild(dlBtn);
 
-      const jsonBlob = new Blob([JSON.stringify(allMemos)], { type: 'application/json;charset=utf-8' });
-      const jsonUrl = URL.createObjectURL(jsonBlob);
       const dlJsonBtn = document.createElement('a');
       dlJsonBtn.className = 'backup-btn';
       dlJsonBtn.download = 'timeline-memo-backup.json';
-      dlJsonBtn.href = jsonUrl;
+      dlJsonBtn.href = document.getElementById('exportJsonLink').href || '#';
       dlJsonBtn.textContent = '사진 포함 (.json)';
       bRow.appendChild(dlJsonBtn);
 
@@ -2009,12 +2018,19 @@
 
   function updateExport(allMemos) {
     const lines = allMemos.map(m => `[${m.date} ${m.time}] ${m.text}`);
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const btn = document.getElementById('exportBtn');
-    if (btn.dataset.url) URL.revokeObjectURL(btn.dataset.url);
-    const url = URL.createObjectURL(blob);
-    btn.dataset.url = url;
-    btn.href = url;
+    const txtBlob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const txtLink = document.getElementById('exportTxtLink');
+    if (txtLink.dataset.url) URL.revokeObjectURL(txtLink.dataset.url);
+    const txtUrl = URL.createObjectURL(txtBlob);
+    txtLink.dataset.url = txtUrl;
+    txtLink.href = txtUrl;
+
+    const jsonBlob = new Blob([JSON.stringify(allMemos)], { type: 'application/json;charset=utf-8' });
+    const jsonLink = document.getElementById('exportJsonLink');
+    if (jsonLink.dataset.url) URL.revokeObjectURL(jsonLink.dataset.url);
+    const jsonUrl = URL.createObjectURL(jsonBlob);
+    jsonLink.dataset.url = jsonUrl;
+    jsonLink.href = jsonUrl;
   }
 
   function render() {
@@ -2128,6 +2144,16 @@
       currentTab = b.dataset.tab;
       render();
     });
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    document.getElementById('exportSheet').classList.add('open');
+  });
+  document.getElementById('closeExportSheetBtn').addEventListener('click', () => {
+    document.getElementById('exportSheet').classList.remove('open');
+  });
+  document.getElementById('exportSheet').addEventListener('click', (e) => {
+    if (e.target.id === 'exportSheet') document.getElementById('exportSheet').classList.remove('open');
   });
 
   document.getElementById('topImportBtn').addEventListener('click', () => {
