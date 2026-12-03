@@ -1530,6 +1530,7 @@
   let trashSelectMode = false;
   let highlightMemoId = null;
   const expandedSummaryDates = new Set();
+  const expandedSummaryMonths = new Map();
   let activeMemoId = null;
   let calcMode = false;
   const calcSelected = new Map();
@@ -2588,11 +2589,31 @@
       rangeWrap.appendChild(rEnd);
       testRow.appendChild(rangeWrap);
 
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:8px;width:100%;margin-top:4px;';
+      const todaySumBtn = document.createElement('button');
+      todaySumBtn.type = 'button';
+      todaySumBtn.className = 'btn-ghost';
+      todaySumBtn.style.cssText = 'font-size:13px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;white-space:nowrap;';
+      todaySumBtn.textContent = '오늘 정리';
+      todaySumBtn.addEventListener('click', () => {
+        const tStr = todayStr();
+        const res = rollupDateNumbers(tStr);
+        render();
+        if (res && res.count) {
+          showToast(`오늘 숫자 ${res.count}건을 보관함에 넣었어요`);
+        } else {
+          showToast('오늘 새로 정리할 숫자가 없어요');
+        }
+      });
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
       allBtn.className = 'btn-primary';
-      allBtn.style.cssText = 'font-size:13px;padding:9px 14px;width:100%;margin-top:2px;';
-      allBtn.textContent = '지정한 기간 숫자 한 번에 정리';
+      allBtn.style.cssText = 'font-size:13px;padding:9px 14px;flex:1;';
+      allBtn.textContent = '지정한 기간 숫자 정리';
+      btnRow.appendChild(todaySumBtn);
+      btnRow.appendChild(allBtn);
+      testRow.appendChild(btnRow);
       allBtn.addEventListener('click', () => {
         const sDate = rStart.value || SUMMARY_START_DATE;
         const eDate = rEnd.value || todayStr();
@@ -2693,7 +2714,7 @@
 
           const mHead = document.createElement('div');
           mHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:11px 12px;cursor:pointer;background:var(--surface-soft);';
-          const isOpenDefault = ym === curYm || mIdx === 0;
+          const isOpenDefault = expandedSummaryMonths.has(ym) ? expandedSummaryMonths.get(ym) : (ym === curYm || mIdx === 0);
           mHead.innerHTML = `
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span style="font-size:14px;font-weight:800;color:var(--text);">${yy}년 ${mm}월</span>
@@ -2823,6 +2844,7 @@
 
           mHead.addEventListener('click', () => {
             const open = mBody.style.display === 'block';
+            expandedSummaryMonths.set(ym, !open);
             mBody.style.display = open ? 'none' : 'block';
             const chev = mHead.querySelector('.month-chev');
             if (chev) chev.textContent = open ? '펼치기 ▾' : '접기 ▴';
@@ -3363,6 +3385,7 @@
     renderCalcBar(allMemos);
     if (mainEl && prevScroll > 0 && currentTab === 'summary') {
       mainEl.scrollTop = prevScroll;
+      requestAnimationFrame(() => { mainEl.scrollTop = prevScroll; });
     }
     if (highlightMemoId) {
       setTimeout(() => {
@@ -3518,12 +3541,7 @@
 
   document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
   document.getElementById('fabSummaryBtn').addEventListener('click', () => {
-    const res = rollupDateNumbers(selectedDate);
     switchTab('summary');
-    if (res && res.count) {
-      const dt = parseDate(selectedDate);
-      showToast(`${dt.getMonth() + 1}월 ${dt.getDate()}일 숫자 ${res.count}건을 보관함에 넣었어요`);
-    }
   });
   document.getElementById('composerSheet').addEventListener('click', (e) => {
     if (e.target.id === 'composerSheet') closeComposer();
