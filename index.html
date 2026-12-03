@@ -1233,9 +1233,6 @@
         <button class="cal-nav-btn" id="nextDayBtn" type="button" title="다음날" style="font-size:15px;padding:4px 6px;">›</button>
       </div>
       <div class="top-icons">
-        <button class="icon-btn" id="calcModeBtn" type="button" title="메모 합계 계산">
-          <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
-        </button>
         <button class="icon-btn" id="exportBtn" type="button" title="내보내기">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12l-4 4m4-4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         </button>
@@ -3944,12 +3941,6 @@
   mainEl.addEventListener('touchend', endPtr, { passive: true });
   mainEl.addEventListener('touchcancel', endPtr, { passive: true });
 
-  document.getElementById('calcModeBtn').addEventListener('click', () => {
-    calcMode = !calcMode;
-    if (!calcMode) calcSelected.clear();
-    else activeMemoId = null;
-    render();
-  });
   document.getElementById('mainContent').addEventListener('click', (e) => {
     if (!calcMode) return;
     if (e.target && e.target.closest && e.target.closest('.swipe-wrap')) return;
