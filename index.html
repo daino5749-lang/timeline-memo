@@ -109,6 +109,27 @@
       --accent-soft: rgba(143, 137, 152, 0.2);
       --accent-text: #d2cdd9;
   }
+  :root[data-dark="1"] .quick-btn,
+  :root[data-dark="1"] .fab-mic,
+  :root[data-dark="1"] .fab-mini-scroll {
+      background: rgba(54, 49, 62, 0.9);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #f6f2f8;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  :root[data-dark="1"] .bubble-card {
+      background: rgba(56, 51, 65, 0.95);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #f8f5fa;
+  }
+  :root[data-dark="1"] .time-pill {
+      background: rgba(48, 43, 56, 0.92);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #ddd5e3;
+  }
+  :root[data-dark="1"] .cal-day.other-month {
+      color: #8c8195;
+  }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   input[type="checkbox"] { accent-color: var(--accent); }
@@ -1747,6 +1768,9 @@
       root.style.removeProperty('--surface');
       root.style.removeProperty('--surface-soft');
     }
+    if (typeof applyTheme === 'function' && typeof getTheme === 'function') {
+      applyTheme(getTheme());
+    }
   }
   function setDarkLevel(val) {
     localStorage.setItem(CFG_DARK_LEVEL_KEY, String(val));
@@ -1880,12 +1904,12 @@
     if (id && id.startsWith('#')) {
       root.removeAttribute('data-theme');
       const rgb = hexToRgb(id);
-      const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const deep = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], 0.18);
-      const text = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], dark ? 0.35 : 0.32);
+      const dark = root.getAttribute('data-dark') === '1' || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const deep = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], 0.2);
+      const text = mixRgb(rgb, dark ? [255,255,255] : [0,0,0], dark ? 0.58 : 0.34);
       root.style.setProperty('--accent', id);
       root.style.setProperty('--accent-deep', `rgb(${deep.join(',')})`);
-      root.style.setProperty('--accent-soft', `rgba(${rgb.join(',')}, ${dark ? 0.18 : 0.16})`);
+      root.style.setProperty('--accent-soft', `rgba(${rgb.join(',')}, ${dark ? 0.22 : 0.16})`);
       root.style.setProperty('--accent-text', `rgb(${text.join(',')})`);
       return;
     }
