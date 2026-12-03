@@ -1589,7 +1589,6 @@
 
     numItems.forEach(m => {
       try {
-        localStorage.setItem(TRASH_PREFIX + m.id, JSON.stringify({ ...m, deletedAt: new Date().toISOString() }));
         localStorage.removeItem(MEMO_PREFIX + m.id);
       } catch {}
     });
@@ -1617,26 +1616,52 @@
       }
     });
     let restored = 0;
-    const keysToRestore = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(TRASH_PREFIX)) {
-        try {
-          const obj = JSON.parse(localStorage.getItem(k));
-          if (obj && obj.date === targetDate && (isPureNumberMemo(obj.text) || isSummaryMemo(obj.text))) {
-            keysToRestore.push({ k, obj });
-          }
-        } catch {}
+    try {
+      const s = JSON.parse(localStorage.getItem(SUMMARY_PREFIX + targetDate));
+      if (s) {
+        const entryList = Array.isArray(s.entries) && s.entries.length
+          ? s.entries
+          : (s.nums || []).map(n => ({ time: '12:00', val: n }));
+        const [yy, mm, dd] = targetDate.split('-').map(Number);
+        entryList.forEach((e, i) => {
+          const t = e.time || '12:00';
+          const [hh, min] = t.split(':').map(Number);
+          const id = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          localStorage.setItem(MEMO_PREFIX + id, JSON.stringify({
+            id,
+            date: targetDate,
+            time: t,
+            ts: new Date(yy, mm - 1, dd, hh || 0, min || 0, 0).getTime(),
+            text: String(e.val),
+            photos: []
+          }));
+          restored++;
+        });
       }
-    }
-    keysToRestore.forEach(({ k, obj }) => {
-      const { deletedAt, ...clean } = obj;
-      localStorage.setItem(MEMO_PREFIX + clean.id, JSON.stringify(clean));
-      localStorage.removeItem(k);
-      restored++;
-    });
+    } catch {}
     localStorage.removeItem(SUMMARY_PREFIX + targetDate);
     return restored;
+  }
+  function moveSummaryToTrash(s) {
+    const entryList = Array.isArray(s.entries) && s.entries.length
+      ? s.entries
+      : (s.nums || []).map(n => ({ time: '12:00', val: n }));
+    const [yy, mm, dd] = s.date.split('-').map(Number);
+    entryList.forEach((e, i) => {
+      const t = e.time || '12:00';
+      const [hh, min] = t.split(':').map(Number);
+      const id = `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+      localStorage.setItem(TRASH_PREFIX + id, JSON.stringify({
+        id,
+        date: s.date,
+        time: t,
+        ts: new Date(yy, mm - 1, dd, hh || 0, min || 0, 0).getTime(),
+        text: String(e.val),
+        photos: [],
+        deletedAt: new Date().toISOString()
+      }));
+    });
+    localStorage.removeItem(SUMMARY_PREFIX + s.date);
   }
   function rollupPastNumbers() {
     const today = todayStr();
@@ -2565,6 +2590,8 @@
       headTitle.textContent = '날짜별 합계 기록';
       headRow.appendChild(headTitle);
       if (sums.length) {
+        const rightBtns = document.createElement('div');
+        rightBtns.style.cssText = 'display:flex;gap:6px;';
         const restoreAllBtn = document.createElement('button');
         restoreAllBtn.type = 'button';
         restoreAllBtn.className = 'act-btn';
@@ -2575,7 +2602,31 @@
           render();
           showToast(`총 ${totalRestored}건의 숫자를 타임라인으로 복구했어요`);
         });
-        headRow.appendChild(restoreAllBtn);
+        const deleteAllBtn = document.createElement('button');
+        deleteAllBtn.type = 'button';
+        deleteAllBtn.className = 'act-btn danger';
+        deleteAllBtn.textContent = '전체 삭제';
+        deleteAllBtn.addEventListener('click', () => {
+          const modal = document.getElementById('confirmModal');
+          document.getElementById('confirmTitle').textContent = '보관함 기록을 모두 삭제할까요?';
+          document.getElementById('confirmDesc').textContent = `${sums.length}일치 숫자 기록이 휴지통으로 이동해요.`;
+          modal.classList.add('open');
+          const okBtn = document.getElementById('confirmOkBtn');
+          const cancelBtn = document.getElementById('confirmCancelBtn');
+          okBtn.textContent = '삭제';
+          const close = () => { modal.classList.remove('open'); okBtn.textContent = '비우기'; };
+          okBtn.onclick = () => {
+            close();
+            sums.forEach(s => moveSummaryToTrash(s));
+            render();
+            showToast('보관함 기록을 휴지통으로 옮겼어요');
+          };
+          cancelBtn.onclick = close;
+          modal.onclick = (ev) => { if (ev.target === modal) close(); };
+        });
+        rightBtns.appendChild(restoreAllBtn);
+        rightBtns.appendChild(deleteAllBtn);
+        headRow.appendChild(rightBtns);
       }
       listCard.appendChild(headRow);
       if (!sums.length) {
@@ -2666,8 +2717,9 @@
             del.textContent = '삭제';
             del.addEventListener('click', (e) => {
               e.stopPropagation();
-              localStorage.removeItem(SUMMARY_PREFIX + s.date);
+              moveSummaryToTrash(s);
               render();
+              showToast('휴지통으로 옮겼어요');
             });
             btns.appendChild(resBtn);
             btns.appendChild(del);
