@@ -2887,6 +2887,14 @@
     else activeMemoId = null;
     render();
   });
+  document.getElementById('mainContent').addEventListener('click', (e) => {
+    if (!calcMode) return;
+    if (e.target && e.target.closest && e.target.closest('.swipe-wrap')) return;
+    calcMode = false;
+    calcSelected.clear();
+    render();
+  });
+
   document.getElementById('calcClearBtn').addEventListener('click', () => {
     calcSelected.clear();
     render();
