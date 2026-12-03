@@ -1618,7 +1618,7 @@
     const v = localStorage.getItem(CFG_DARK_KEY);
     if (v === '1') return true;
     if (v === '0') return false;
-    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    return true;
   }
   function getDarkLevel() {
     const v = Number(localStorage.getItem(CFG_DARK_LEVEL_KEY));
@@ -2253,8 +2253,9 @@
     // Try JSON first
     try {
       const parsed = JSON.parse(content);
-      if (Array.isArray(parsed)) {
-        parsed.forEach(item => {
+      const memoList = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.memos) ? parsed.memos : null);
+      if (memoList) {
+        memoList.forEach(item => {
           if (item && item.date && item.time && (item.text !== undefined || (item.photos && item.photos.length))) {
             const txt = String(item.text || '').trim();
             const keyStr = `${item.date}|${item.time}|${txt}|${(item.photos || []).length}`;
@@ -2271,8 +2272,26 @@
             }
           }
         });
+        if (!Array.isArray(parsed) && parsed.settings && typeof parsed.settings === 'object') {
+          Object.entries(parsed.settings).forEach(([k, v]) => {
+            if (typeof v === 'string') localStorage.setItem(k, v);
+          });
+          applyDarkMode();
+          applyTheme(getTheme());
+          applyBgTheme(getBgTheme());
+          setFontSize(getFontSize());
+          setMemoGap(getMemoGap());
+        }
+        if (!Array.isArray(parsed) && parsed.numsum && typeof parsed.numsum === 'object') {
+          Object.entries(parsed.numsum).forEach(([k, v]) => {
+            if (k.startsWith('numsum_') && typeof v === 'string') localStorage.setItem(k, v);
+          });
+        }
+        if (!Array.isArray(parsed) && typeof parsed.emoTrash === 'string') {
+          localStorage.setItem('emo_trash_list', parsed.emoTrash);
+        }
         render();
-        showToast(`${added}개의 메모를 불러왔어요`);
+        showToast(`${added}개의 메모와 설정을 불러왔어요`);
         return;
       }
     } catch {}
@@ -3957,7 +3976,22 @@
     txtLink.href = txtUrl;
     txtLink.download = `Memo_${stamp}.txt`;
 
-    const jsonBlob = new Blob([JSON.stringify(allMemos)], { type: 'application/json;charset=utf-8' });
+    const settingsSnap = {};
+    const numsumSnap = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith('cfg_')) settingsSnap[k] = localStorage.getItem(k);
+      else if (k.startsWith('numsum_')) numsumSnap[k] = localStorage.getItem(k);
+    }
+    const fullBackup = {
+      version: 2,
+      memos: allMemos,
+      settings: settingsSnap,
+      numsum: numsumSnap,
+      emoTrash: localStorage.getItem('emo_trash_list') || '[]'
+    };
+    const jsonBlob = new Blob([JSON.stringify(fullBackup)], { type: 'application/json;charset=utf-8' });
     const jsonLink = document.getElementById('exportJsonLink');
     if (jsonLink.dataset.url) URL.revokeObjectURL(jsonLink.dataset.url);
     const jsonUrl = URL.createObjectURL(jsonBlob);
