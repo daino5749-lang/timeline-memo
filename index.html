@@ -1630,16 +1630,57 @@
   function getLastBackupStr() {
     return localStorage.getItem(CFG_LAST_BACKUP_KEY) || '';
   }
+  function openBackupDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('TimelineMemoBackups', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('backups')) {
+          req.result.createObjectStore('backups', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function saveBackupFileToIDB(id, filename, content, mime) {
+    try {
+      const db = await openBackupDB();
+      const tx = db.transaction('backups', 'readwrite');
+      tx.objectStore('backups').put({ id, filename, content, mime });
+    } catch {}
+  }
+  async function getBackupFileFromIDB(id) {
+    try {
+      const db = await openBackupDB();
+      return await new Promise((resolve) => {
+        const req = db.transaction('backups', 'readonly').objectStore('backups').get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch { return null; }
+  }
+  async function deleteBackupFileFromIDB(id) {
+    try {
+      const db = await openBackupDB();
+      const tx = db.transaction('backups', 'readwrite');
+      if (id === '__ALL__') tx.objectStore('backups').clear();
+      else tx.objectStore('backups').delete(id);
+    } catch {}
+  }
+
   function getBackupHistory() {
     try {
       const arr = JSON.parse(localStorage.getItem(CFG_BACKUP_HISTORY_KEY) || '[]');
       if (!Array.isArray(arr)) return [];
       const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const filtered = arr.filter(item => {
-        const m = String(item).match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+        const lbl = typeof item === 'string' ? item : (item && item.label) || '';
+        const m = String(lbl).match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
         if (!m) return true;
         const ts = new Date(`${m[1]}T${m[2]}:00`).getTime();
-        return isNaN(ts) || ts >= cutoff;
+        const keep = isNaN(ts) || ts >= cutoff;
+        if (!keep && item && item.id) deleteBackupFileFromIDB(item.id);
+        return keep;
       });
       if (filtered.length !== arr.length) {
         localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(filtered));
@@ -1647,11 +1688,16 @@
       return filtered;
     } catch { return []; }
   }
-  function recordBackupNow(kindLabel = '.json') {
+  function recordBackupNow(kindLabel = '.json', filePayload = null) {
     const n = new Date();
     const s = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
     localStorage.setItem(CFG_LAST_BACKUP_KEY, s);
-    const hist = [`${s} (${kindLabel})`, ...getBackupHistory()];
+    const id = 'bk_' + Date.now();
+    if (filePayload && filePayload.content != null) {
+      saveBackupFileToIDB(id, filePayload.filename, filePayload.content, filePayload.mime);
+    }
+    const entry = { id, label: `${s} (${kindLabel})`, filename: filePayload ? filePayload.filename : '' };
+    const hist = [entry, ...getBackupHistory()];
     localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(hist));
     updateBackupReminderUI();
     if (currentTab === 'settings') render();
@@ -3748,15 +3794,35 @@
         const listEl = document.createElement('div');
         listEl.style.cssText = 'display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-sub);background:var(--surface-soft);padding:9px 11px;border-radius:10px;';
         bkHist.forEach((item, idx) => {
+          const lbl = typeof item === 'string' ? item : (item && item.label) || '';
+          const bkId = (item && typeof item === 'object' && item.id) ? item.id : null;
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
-          const txt = document.createElement('span');
-          txt.textContent = '• ' + item;
+          const txt = document.createElement('button');
+          txt.type = 'button';
+          txt.style.cssText = 'border:none;background:none;padding:2px 0;text-align:left;font-size:12px;color:' + (bkId ? 'var(--accent-text)' : 'var(--text-sub)') + ';cursor:' + (bkId ? 'pointer' : 'default') + ';text-decoration:' + (bkId ? 'underline' : 'none') + ';';
+          txt.textContent = '• ' + lbl;
+          if (bkId) {
+            txt.addEventListener('click', async () => {
+              const rec = await getBackupFileFromIDB(bkId);
+              if (!rec) { showToast('저장된 파일이 없는 예전 기록이에요'); return; }
+              const blob = new Blob([rec.content], { type: rec.mime || 'application/octet-stream' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = rec.filename || 'Memo_backup.json';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+          }
           const delB = document.createElement('button');
           delB.type = 'button';
           delB.style.cssText = 'border:none;background:none;color:var(--text-muted);font-size:13px;padding:2px 4px;cursor:pointer;';
           delB.textContent = '×';
           delB.addEventListener('click', () => {
+            if (bkId) deleteBackupFileFromIDB(bkId);
             const cur = getBackupHistory();
             cur.splice(idx, 1);
             localStorage.setItem(CFG_BACKUP_HISTORY_KEY, JSON.stringify(cur));
@@ -3774,6 +3840,7 @@
         clrBtn.style.cssText = 'padding:4px 9px;font-size:11.5px;color:#c0394f;';
         clrBtn.textContent = '기록 비우기';
         clrBtn.addEventListener('click', () => {
+          deleteBackupFileFromIDB('__ALL__');
           localStorage.removeItem(CFG_BACKUP_HISTORY_KEY);
           render();
           showToast('백업 기록을 비웠어요');
@@ -4200,13 +4267,15 @@
     const now = new Date();
     const stamp = `${todayStr(now)}_${String(now.getHours()).padStart(2,'0')}.${String(now.getMinutes()).padStart(2,'0')}`;
     const lines = allMemos.map(m => `[${m.date} ${m.time}] ${m.text}`);
-    const txtBlob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const txtStr = lines.join('\n');
+    const txtBlob = new Blob([txtStr], { type: 'text/plain;charset=utf-8' });
     const txtLink = document.getElementById('exportTxtLink');
     if (txtLink.dataset.url) URL.revokeObjectURL(txtLink.dataset.url);
     const txtUrl = URL.createObjectURL(txtBlob);
     txtLink.dataset.url = txtUrl;
     txtLink.href = txtUrl;
     txtLink.download = `Memo_${stamp}.txt`;
+    window._lastExportTxtPayload = { filename: `Memo_${stamp}.txt`, content: txtStr, mime: 'text/plain;charset=utf-8' };
 
     const settingsSnap = {};
     const numsumSnap = {};
@@ -4226,13 +4295,15 @@
       trash: trashSnap,
       emoTrash: localStorage.getItem('emo_trash_list') || '[]'
     };
-    const jsonBlob = new Blob([JSON.stringify(fullBackup)], { type: 'application/json;charset=utf-8' });
+    const jsonStr = JSON.stringify(fullBackup);
+    const jsonBlob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
     const jsonLink = document.getElementById('exportJsonLink');
     if (jsonLink.dataset.url) URL.revokeObjectURL(jsonLink.dataset.url);
     const jsonUrl = URL.createObjectURL(jsonBlob);
     jsonLink.dataset.url = jsonUrl;
     jsonLink.href = jsonUrl;
     jsonLink.download = `Memo_${stamp}.json`;
+    window._lastExportJsonPayload = { filename: `Memo_${stamp}.json`, content: jsonStr, mime: 'application/json;charset=utf-8' };
     updateBackupReminderUI();
   }
 
@@ -4240,8 +4311,8 @@
     const jl = document.getElementById('exportJsonLink');
     const tl = document.getElementById('exportTxtLink');
     const bn = document.getElementById('backupReminderBanner');
-    if (jl) jl.addEventListener('click', () => setTimeout(() => recordBackupNow('.json'), 150));
-    if (tl) tl.addEventListener('click', () => setTimeout(() => recordBackupNow('.txt'), 150));
+    if (jl) jl.addEventListener('click', () => setTimeout(() => recordBackupNow('.json', window._lastExportJsonPayload), 150));
+    if (tl) tl.addEventListener('click', () => setTimeout(() => recordBackupNow('.txt', window._lastExportTxtPayload), 150));
     if (bn) bn.addEventListener('click', () => {
       updateBackupReminderUI();
       const es = document.getElementById('exportSheet');
