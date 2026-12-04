@@ -4862,7 +4862,9 @@
     const cardEl = rowEl && rowEl.querySelector('.bubble-card');
     if (!cardEl) return false;
     const r = cardEl.getBoundingClientRect();
-    return touchX >= r.left - 24 && touchX <= r.right + 24 && touchY >= r.top - 8 && touchY <= r.bottom + 8;
+    const zoneLeft = Math.min(r.left - 32, r.right - 120);
+    const zoneRight = Math.max(r.right + 32, r.left + 120);
+    return touchX >= zoneLeft && touchX <= zoneRight && touchY >= r.top - 10 && touchY <= r.bottom + 10;
   }
   const topChromeEl = document.querySelector('.top-chrome');
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
