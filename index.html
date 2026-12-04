@@ -4603,6 +4603,9 @@
     render();
     void mainEl.offsetWidth;
     mainEl.classList.add(newIdx > oldIdx ? 'slide-next' : 'slide-prev');
+    if (nextTab === 'trash' && window.openEmotionApp) {
+      window.openEmotionApp();
+    }
   }
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => {
@@ -4610,6 +4613,10 @@
         selectedDate = todayStr();
         highlightMemoId = null;
         if (currentTab === 'timeline') { render(); return; }
+      }
+      if (b.dataset.tab === 'trash' && currentTab === 'trash' && window.openEmotionApp) {
+        window.openEmotionApp();
+        return;
       }
       switchTab(b.dataset.tab);
     });
