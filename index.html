@@ -2287,6 +2287,17 @@
     return items;
   }
 
+  function triggerHaptic(ms = 12) {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!isIOS && navigator.vibrate) {
+      try { navigator.vibrate(ms); return; } catch {}
+    }
+    const lbl = document.getElementById('hapticLabel');
+    if (lbl) {
+      try { lbl.click(); } catch {}
+    }
+  }
+
   function addMemo(text, photos = []) {
     const clean = (text || '').trim();
     const cleanPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
@@ -2309,6 +2320,9 @@
     editingId = null;
     confirmDeleteId = null;
     render();
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight), behavior: 'smooth' });
+    });
   }
 
   function updateMemo(id, newDate, newTime, newText) {
@@ -2550,6 +2564,7 @@
       b.className = 'quick-btn';
       b.textContent = val;
       b.addEventListener('click', () => {
+        triggerHaptic(12);
         if (isInstantMode()) {
           addMemo(val);
         } else {
@@ -2649,7 +2664,7 @@
           if (saved || Date.now() - openedAt < 250) return;
           saved = true;
           editingTimeId = null;
-          if (tInp.value && tInp.value !== m.time) updateMemo(m.id, m.date, tInp.value, m.text);
+          if (tInp.value && tInp.value !== m.time) { triggerHaptic(10); updateMemo(m.id, m.date, tInp.value, m.text); }
           else render();
         };
         tInp.addEventListener('blur', commitTime);
@@ -2703,6 +2718,7 @@
           editingId = null;
           const nextTxt = ta.value;
           if ((nextTxt.trim() || (m.photos && m.photos.length)) && nextTxt !== m.text) {
+            triggerHaptic(10);
             updateMemo(m.id, m.date, m.time, nextTxt);
           } else {
             render();
@@ -4505,7 +4521,7 @@
     document.getElementById('lightbox').classList.remove('open');
   });
 
-  document.getElementById('fabAddBtn').addEventListener('click', () => openComposer(''));
+  document.getElementById('fabAddBtn').addEventListener('click', () => { triggerHaptic(10); openComposer(''); });
   document.getElementById('fabTopBtn').addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -4521,6 +4537,7 @@
   document.getElementById('saveMemoBtn').addEventListener('click', () => {
     const inp = document.getElementById('memoInput');
     if (inp.value.trim() || pendingPhotos.length) {
+      triggerHaptic(15);
       addMemo(inp.value, pendingPhotos);
       inp.value = '';
       pendingPhotos = [];
@@ -5384,5 +5401,7 @@
   render();
 })();
 </script>
+<input type="checkbox" id="hapticSwitch" switch style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true" tabindex="-1">
+<label id="hapticLabel" for="hapticSwitch" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true"></label>
 </body>
 </html>
