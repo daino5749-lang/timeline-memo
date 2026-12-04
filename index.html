@@ -2287,6 +2287,26 @@
     return items;
   }
 
+  function attachDirectHaptic(btn) {
+    if (!btn || btn.querySelector('.ios-haptic-switch')) return;
+    const cs = getComputedStyle(btn);
+    if (cs.position === 'static') btn.style.position = 'relative';
+    btn.style.overflow = 'hidden';
+    const sw = document.createElement('input');
+    sw.type = 'checkbox';
+    sw.setAttribute('switch', '');
+    sw.className = 'ios-haptic-switch';
+    sw.setAttribute('aria-hidden', 'true');
+    sw.tabIndex = -1;
+    sw.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:2;border:0;';
+    sw.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (btn.disabled) { e.preventDefault(); return; }
+      btn.click();
+    });
+    btn.appendChild(sw);
+  }
+
   function triggerHaptic(ms = 12) {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!isIOS && navigator.vibrate) {
@@ -2564,13 +2584,13 @@
       b.className = 'quick-btn';
       b.textContent = val;
       b.addEventListener('click', () => {
-        triggerHaptic(12);
         if (isInstantMode()) {
           addMemo(val);
         } else {
           openComposer(val);
         }
       });
+      attachDirectHaptic(b);
       wrap.appendChild(b);
     });
   }
@@ -4510,7 +4530,9 @@
     document.getElementById('lightbox').classList.remove('open');
   });
 
-  document.getElementById('fabAddBtn').addEventListener('click', () => { triggerHaptic(10); openComposer(''); });
+  document.getElementById('fabAddBtn').addEventListener('click', () => { openComposer(''); });
+  attachDirectHaptic(document.getElementById('fabAddBtn'));
+  attachDirectHaptic(document.getElementById('saveMemoBtn'));
   document.getElementById('fabTopBtn').addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
