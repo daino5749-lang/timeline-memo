@@ -2598,16 +2598,12 @@
       const bgLeft = document.createElement('div');
       bgLeft.className = 'swipe-bg left-hint';
       bgLeft.textContent = '삭제';
-      const bgRight = document.createElement('div');
-      bgRight.className = 'swipe-bg right-hint';
-      bgRight.textContent = '수정';
       wrap.appendChild(bgLeft);
-      wrap.appendChild(bgRight);
 
       const row = document.createElement('div');
       row.className = 'entry-row';
 
-      // Swipe anywhere on the memo row (left = delete, right = edit)
+      // Swipe anywhere on the memo row (left = delete)
       if (!isSearch && editingId !== m.id && editingTimeId !== m.id) {
         let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
         row.addEventListener('touchstart', (e) => {
@@ -2627,10 +2623,9 @@
             if (horizontal) row.classList.add('swiping');
           }
           if (!horizontal) return;
-          dx = Math.max(-130, Math.min(130, cx));
+          dx = Math.max(-130, Math.min(0, cx));
           row.style.transform = `translateX(${dx}px)`;
           bgLeft.style.opacity = dx < -15 ? Math.min(1, Math.abs(dx) / 70) : 0;
-          bgRight.style.opacity = dx > 15 ? Math.min(1, dx / 70) : 0;
         }, { passive: true });
         const endSwipe = () => {
           if (!tracking) return;
@@ -2638,14 +2633,8 @@
           row.classList.remove('swiping');
           row.style.transform = '';
           bgLeft.style.opacity = 0;
-          bgRight.style.opacity = 0;
           if (horizontal && dx <= -75) {
             deleteMemo(m.id, true);
-          } else if (horizontal && dx >= 75) {
-            editingId = m.id;
-            activeMemoId = null;
-            confirmDeleteId = null;
-            render();
           }
         };
         row.addEventListener('touchend', endSwipe, { passive: true });
