@@ -2842,10 +2842,11 @@
           card.appendChild(acts);
         }
 
-        let lpTimer = null, lpTriggered = false, startY = 0, didDrag = false;
+        let lpTimer = null, lpTriggered = false, startX = 0, startY = 0, didDrag = false;
         row.addEventListener('touchstart', (e) => {
           if (isSearch) return;
           if (e.target && e.target.closest && e.target.closest('.time-pill')) return;
+          startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
           lpTriggered = false;
           didDrag = false;
@@ -2863,11 +2864,12 @@
             calcSelected.set(m.id, 1);
             activeMemoId = null;
             render();
-          }, 260);
+          }, 550);
         }, { passive: true });
         row.addEventListener('touchmove', (e) => {
+          const dx = Math.abs(e.touches[0].clientX - startX);
           const dy = Math.abs(e.touches[0].clientY - startY);
-          if (lpTimer && dy > 10) {
+          if (lpTimer && (dx > 10 || dy > 10)) {
             clearTimeout(lpTimer);
             lpTimer = null;
           }
