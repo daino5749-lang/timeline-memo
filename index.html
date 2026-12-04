@@ -2623,13 +2623,14 @@
       const row = document.createElement('div');
       row.className = 'entry-row';
 
-      // Swipe anywhere on the memo row (left = delete)
+      // Swipe on the memo bubble zone (+24px around .bubble-card, excluding screen edges) -> left = delete
       if (!isSearch && editingId !== m.id && editingTimeId !== m.id) {
         let startX = 0, startY = 0, dx = 0, tracking = false, horizontal = null;
         row.addEventListener('touchstart', (e) => {
           if (e.touches.length !== 1) { tracking = false; return; }
           startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
+          if (!isMemoDeleteZone(startX, startY, row)) { tracking = false; return; }
           dx = 0;
           tracking = true;
           horizontal = null;
@@ -4855,13 +4856,27 @@
   document.getElementById('nextDayBtn').addEventListener('click', () => moveDay(1));
 
   // Timeline & Top-bar horizontal swipe (left = next day, right = prev day)
+  function isMemoDeleteZone(touchX, touchY, rowEl) {
+    const edge = 44;
+    if (touchX <= edge || touchX >= window.innerWidth - edge) return false;
+    const cardEl = rowEl && rowEl.querySelector('.bubble-card');
+    if (!cardEl) return false;
+    const r = cardEl.getBoundingClientRect();
+    return touchX >= r.left - 24 && touchX <= r.right + 24 && touchY >= r.top - 8 && touchY <= r.bottom + 8;
+  }
   const topChromeEl = document.querySelector('.top-chrome');
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   function onDayTouchStart(e) {
     if (currentTab !== 'timeline' || e.touches.length !== 1) { daySwipeAllowed = false; return; }
-    if (e.target.closest('.swipe-wrap')) { daySwipeAllowed = false; return; }
-    dayStartX = e.touches[0].clientX;
-    dayStartY = e.touches[0].clientY;
+    const tx = e.touches[0].clientX;
+    const ty = e.touches[0].clientY;
+    const wrapEl = e.target.closest('.swipe-wrap');
+    if (wrapEl && isMemoDeleteZone(tx, ty, wrapEl.querySelector('.entry-row'))) {
+      daySwipeAllowed = false;
+      return;
+    }
+    dayStartX = tx;
+    dayStartY = ty;
     dayDx = 0;
     dayHorizontal = null;
     daySwipeAllowed = true;
