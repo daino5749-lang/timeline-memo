@@ -3913,7 +3913,6 @@
           <div class="panel-title" style="margin-bottom:3px;">🔥 감정 쓰레기통</div>
           <div style="font-size:12px;color:var(--text-muted);">잡다한 생각을 적어 구겨 넣고 태워 날려 보세요 (${emos.length}개)</div>
         </div>
-        <button type="button" class="btn-primary" style="padding:8px 14px;font-size:13px;white-space:nowrap;">열기</button>
       `;
       emoCard.addEventListener('click', () => { if (window.openEmotionApp) window.openEmotionApp(); });
       main.appendChild(emoCard);
@@ -4603,9 +4602,6 @@
     render();
     void mainEl.offsetWidth;
     mainEl.classList.add(newIdx > oldIdx ? 'slide-next' : 'slide-prev');
-    if (nextTab === 'trash' && window.openEmotionApp) {
-      window.openEmotionApp();
-    }
   }
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => {
@@ -4613,10 +4609,6 @@
         selectedDate = todayStr();
         highlightMemoId = null;
         if (currentTab === 'timeline') { render(); return; }
-      }
-      if (b.dataset.tab === 'trash' && currentTab === 'trash' && window.openEmotionApp) {
-        window.openEmotionApp();
-        return;
       }
       switchTab(b.dataset.tab);
     });
