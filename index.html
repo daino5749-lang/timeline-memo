@@ -9,6 +9,47 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23ef9cb8%22/><text x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22>📝</text></svg>">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-v3.png">
 <title>타임라인 메모</title>
+<script>
+  /* 첫 화면이 하얗게 번쩍이지 않도록 본문보다 먼저 저장된 다크 모드와 테마 색을 적용한다. */
+  (function () {
+    try {
+      var de = document.documentElement;
+      var isDark = localStorage.getItem('cfg_dark_mode') === '1';
+      if (isDark) {
+        var raw = localStorage.getItem('cfg_dark_level');
+        var lv = raw === null ? 50 : Number(raw);
+        if (!isFinite(lv)) lv = 50;
+        lv = Math.max(0, Math.min(100, lv)) / 100;
+        var r = Math.round(20 + lv * 42);
+        var g = Math.round(18 + lv * 40);
+        var b = Math.round(22 + lv * 46);
+        de.setAttribute('data-dark', '1');
+        de.style.setProperty('--bg', 'rgb(' + r + ', ' + g + ', ' + b + ')');
+        de.style.setProperty('--bg-grad', 'rgb(' + r + ', ' + g + ', ' + b + ')');
+        de.style.setProperty('--header-bg', 'rgba(' + (r + 12) + ', ' + (g + 10) + ', ' + (b + 15) + ', 0.78)');
+        de.style.setProperty('--surface', 'rgba(' + (r + 20) + ', ' + (g + 18) + ', ' + (b + 24) + ', 0.82)');
+        de.style.setProperty('--surface-soft', 'rgba(' + (r + 30) + ', ' + (g + 27) + ', ' + (b + 35) + ', 0.72)');
+      }
+      var theme = localStorage.getItem('cfg_theme') || '#dfb6bb';
+      if (theme.charAt(0) === '#') {
+        var hex = theme.slice(1);
+        if (hex.length === 3) hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+        if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+          var rgb = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+          var target = isDark ? 255 : 0;
+          var mixAt = function (i, ratio) { return Math.round(rgb[i] * (1 - ratio) + target * ratio); };
+          var textRatio = isDark ? 0.58 : 0.34;
+          de.style.setProperty('--accent', theme);
+          de.style.setProperty('--accent-deep', 'rgb(' + [0, 1, 2].map(function (i) { return mixAt(i, 0.2); }).join(',') + ')');
+          de.style.setProperty('--accent-soft', 'rgba(' + rgb.join(',') + ', ' + (isDark ? 0.22 : 0.16) + ')');
+          de.style.setProperty('--accent-text', 'rgb(' + [0, 1, 2].map(function (i) { return mixAt(i, textRatio); }).join(',') + ')');
+        }
+      } else if (theme !== 'pink') {
+        de.setAttribute('data-theme', theme);
+      }
+    } catch (e) {}
+  })();
+</script>
 <style>
   :root {
     --bg: #ecebec;
@@ -3823,8 +3864,7 @@
       nowBackupBtn.style.cssText = 'padding:5px 10px;font-size:12px;';
       nowBackupBtn.textContent = '백업하기 ↑';
       nowBackupBtn.addEventListener('click', () => {
-        updateBackupReminderUI();
-        document.getElementById('exportSheet').classList.add('open');
+        openExportSheet();
       });
       c6Head.appendChild(c6Title);
       c6Head.appendChild(nowBackupBtn);
@@ -4354,6 +4394,14 @@
     updateBackupReminderUI();
   }
 
+  // 내보내기 시트는 열 때 한 번만 최신 백업 파일을 만든다 (앱을 켤 때마다 만들지 않도록).
+  function openExportSheet() {
+    try { updateExport(loadMemos()); } catch (e) {}
+    updateBackupReminderUI();
+    const es = document.getElementById('exportSheet');
+    if (es) es.classList.add('open');
+  }
+
   (function wireBackupTracking() {
     const jl = document.getElementById('exportJsonLink');
     const tl = document.getElementById('exportTxtLink');
@@ -4361,9 +4409,7 @@
     if (jl) jl.addEventListener('click', () => setTimeout(() => recordBackupNow('.json', window._lastExportJsonPayload), 150));
     if (tl) tl.addEventListener('click', () => setTimeout(() => recordBackupNow('.txt', window._lastExportTxtPayload), 150));
     if (bn) bn.addEventListener('click', () => {
-      updateBackupReminderUI();
-      const es = document.getElementById('exportSheet');
-      if (es) es.classList.add('open');
+      openExportSheet();
     });
   })();
 
@@ -4374,7 +4420,8 @@
     renderCalendar(allMemos);
     renderMain(allMemos);
     renderQuickPills();
-    updateExport(allMemos);
+    if (currentTab === 'settings') updateExport(allMemos);
+    else updateBackupReminderUI();
     renderCalcBar(allMemos);
     if (mainEl && prevScroll > 0 && currentTab === 'summary') {
       mainEl.scrollTop = prevScroll;
@@ -4757,7 +4804,7 @@
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
-    document.getElementById('exportSheet').classList.add('open');
+    openExportSheet();
   });
   document.getElementById('closeExportSheetBtn').addEventListener('click', () => {
     document.getElementById('exportSheet').classList.remove('open');
@@ -5432,5 +5479,13 @@
 </script>
 <input type="checkbox" id="hapticSwitch" switch style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true" tabindex="-1">
 <label id="hapticLabel" for="hapticSwitch" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true"></label>
+<script>
+  /* 웹앱(GitHub Pages)에서만 서비스 워커를 등록해 다음 실행부터 캐시로 즉시 연다. 실패해도 앱 동작에는 지장 없음. */
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && /(^|\.)github\.io$/.test(location.hostname)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
 </body>
 </html>
