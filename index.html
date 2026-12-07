@@ -183,7 +183,8 @@
     font-family: var(--custom-font);
     line-height: 1.45;
     min-height: 100dvh;
-    overflow-x: hidden;
+    /* clip을 써야 body가 스크롤 컨테이너가 되지 않아 .top-chrome의 sticky가 화면 기준으로 동작한다 */
+    overflow-x: clip;
   }
 
   .app {
@@ -200,7 +201,8 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    background: var(--header-bg);
+    /* 배경을 불투명하게 깔아 스크롤된 메모가 캘린더 뒤로 비쳐 보이지 않게 한다 */
+    background: linear-gradient(var(--header-bg), var(--header-bg)), var(--bg-grad);
     backdrop-filter: blur(22px) saturate(180%);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     border-bottom: 1px solid var(--border);
