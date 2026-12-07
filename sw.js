@@ -1,6 +1,6 @@
 /* 타임라인 메모 — 앱 셸 캐시 (버전 이름을 올리면 이전 캐시는 자동 삭제됨) */
-const CACHE_NAME = 'memo-cache-v2';
-const APP_SHELL = ['./', './index.html', './icon-v3.png'];
+const CACHE_NAME = 'memo-cache-v3';
+const APP_SHELL = ['./', './index.html', './icon-v4.png'];
 
 function abs(path) {
   try { return new URL(path, self.location.href).href; } catch (e) { return path; }
