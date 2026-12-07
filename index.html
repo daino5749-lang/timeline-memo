@@ -183,7 +183,8 @@
     font-family: var(--custom-font);
     line-height: 1.45;
     min-height: 100dvh;
-    /* clip을 써야 body가 스크롤 컨테이너가 되지 않아 .top-chrome의 sticky가 화면 기준으로 동작한다 */
+    /* clip을 써야 body가 스크롤 컨테이너가 되지 않아 .top-chrome의 sticky가 화면 기준으로 동작한다 (clip 미지원 브라우저는 hidden으로 대체) */
+    overflow-x: hidden;
     overflow-x: clip;
   }
 
