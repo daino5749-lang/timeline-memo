@@ -4435,6 +4435,33 @@
     }
   }
 
+  // 앱을 처음 열었을 때 타임라인의 가장 최근 메모(맨 아래)가 바로 보이도록 1회만 이동
+  let initialBottomDone = false;
+  let userScrolledEarly = false;
+  ['touchmove', 'wheel', 'keydown'].forEach((evt) => {
+    window.addEventListener(evt, () => { userScrolledEarly = true; }, { passive: true });
+  });
+  function jumpToLatestMemoOnce() {
+    if (initialBottomDone) return;
+    if (currentTab !== 'timeline' || highlightMemoId) return;
+    initialBottomDone = true;
+    const maxY = () => Math.max(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) - window.innerHeight);
+    const toBottom = () => window.scrollTo({ top: maxY(), behavior: 'auto' });
+    // 첫 프레임에 높이가 덜 잡혀도 확실히 맨 아래로 가도록 렌더 직후·다음 프레임에서 재적용
+    toBottom();
+    requestAnimationFrame(() => {
+      toBottom();
+      requestAnimationFrame(toBottom);
+    });
+    // 커스텀 폰트·이미지로 높이가 늦게 늘어나는 경우 보정 (사용자가 직접 스크롤하면 중단)
+    [60, 180, 420, 800].forEach((delay) => {
+      setTimeout(() => {
+        if (userScrolledEarly) return;
+        if (Math.abs(maxY() - window.scrollY) > 4) toBottom();
+      }, delay);
+    });
+  }
+
   function renderComposerPhotos() {
     const wrap = document.getElementById('composerPhotos');
     wrap.innerHTML = '';
@@ -5475,6 +5502,7 @@
   })();
 
   render();
+  jumpToLatestMemoOnce();
 })();
 </script>
 <input type="checkbox" id="hapticSwitch" switch style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true" tabindex="-1">
