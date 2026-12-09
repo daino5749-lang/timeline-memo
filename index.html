@@ -560,6 +560,15 @@
     -webkit-user-select: text;
     user-select: text;
   }
+  /* iOS는 16px보다 작은 입력칸에 포커스가 들어가면 화면을 확대하거나 스크롤을 옮기므로,
+     실제 글씨 크기는 16px로 두고 transform: scale()로 시각 크기만 "평소+2px"로 줄인다.
+     scale은 레이아웃 크기를 바꾸지 않으므로, 감싸는 래퍼에 축소된 만큼의 폭·높이를 직접 준다. */
+  .memo-edit-wrap {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+  }
   .memo-edit-ta {
     display: block;
     width: 64px;
@@ -568,7 +577,7 @@
     background: transparent;
     color: var(--text);
     font-family: var(--custom-font);
-    font-size: clamp(13px, calc(var(--memo-font-size, 11px) + 2px), 17px) !important;
+    font-size: 16px !important;
     line-height: 1.45;
     letter-spacing: inherit;
     resize: none;
@@ -578,6 +587,7 @@
     white-space: pre-wrap;
     word-break: break-word;
     caret-color: var(--accent-deep);
+    transform-origin: top left;
     -webkit-user-select: text;
     user-select: text;
   }
@@ -2444,6 +2454,18 @@
     render();
   }
 
+  // 화면을 다시 그리지 않고 메모 글만 저장 (편집이 이미 다른 말풍선으로 넘어갔을 때)
+  function storeMemoText(id, newText) {
+    const key = MEMO_PREFIX + id;
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    try {
+      const obj = JSON.parse(raw);
+      obj.text = newText.trim();
+      localStorage.setItem(key, JSON.stringify(obj));
+    } catch {}
+  }
+
   function loadTrash() {
     const out = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -2675,10 +2697,21 @@
     });
   }
 
-  // 말풍선을 눌러 고칠 때, 편집칸 폭을 내용 길이에 맞추고 높이는 줄바꿈만큼만 늘린다.
   let memoEditProbe = null;
+  const MEMO_EDIT_BASE_FS = 16;
+  // 실제 글씨는 16px(iOS 확대·스크롤 튐 방지)로 두고, 화면에는 "평소 글씨 + 2px"(13~17px)로 보이게 하는 배율
+  function memoEditScale() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--memo-font-size');
+    const base = parseFloat(raw) || 11;
+    const visual = Math.max(13, Math.min(17, base + 2));
+    return visual / MEMO_EDIT_BASE_FS;
+  }
+  // 편집칸 폭을 내용 길이에 맞추고 높이는 줄바꿈만큼만 늘린다.
+  // textarea의 레이아웃은 16px 기준이라 잰 폭·높이에 배율을 곱해 보여 주고, 래퍼에는 축소된 크기를 준다.
   function fitMemoEditBox(ta) {
     if (!ta) return;
+    const s = memoEditScale();
+    const box = ta.closest('.memo-edit-wrap');
     if (!memoEditProbe) {
       memoEditProbe = document.createElement('span');
       memoEditProbe.setAttribute('aria-hidden', 'true');
@@ -2700,18 +2733,65 @@
       memoEditProbe.textContent = line.length ? line : ' ';
       widest = Math.max(widest, memoEditProbe.getBoundingClientRect().width);
     });
-    const row = ta.closest('.entry-row') || ta.parentElement;
+    const row = ta.closest('.entry-row') || (box && box.parentElement);
     let rowW = row ? row.clientWidth : 0;
     if (!rowW) {
       const mainEl = document.getElementById('mainContent');
       rowW = (mainEl && mainEl.clientWidth) || window.innerWidth;
     }
     // 시간 알약(54px) + 간격(8px) + 말풍선 패딩·테두리(28px)를 뺀 만큼까지만 넓힌다.
-    const maxW = Math.max(96, rowW - 96);
-    const w = Math.min(maxW, Math.max(64, Math.ceil(widest) + 2));
-    ta.style.width = w + 'px';
+    const maxVisualW = Math.max(96, rowW - 96);
+    const visualW = Math.min(maxVisualW, Math.max(64, Math.ceil(widest * s) + 2));
+    const layoutW = visualW / s;
+    ta.style.width = layoutW + 'px';
+    ta.style.transform = 'scale(' + s + ')';
+    if (box) box.style.width = Math.ceil(visualW) + 'px';
     ta.style.height = 'auto';
-    if (ta.scrollHeight > 0) ta.style.height = ta.scrollHeight + 'px';
+    const h = ta.scrollHeight > 0 ? ta.scrollHeight : 0;
+    ta.style.height = h + 'px';
+    if (box) box.style.height = Math.ceil(h * s) + 'px';
+  }
+
+  // render()가 DOM을 다시 그리는 사이 문서 높이가 잠깐 줄어 스크롤이 엉뚱한 곳으로 튀지 않도록,
+  // 지금 화면에 걸쳐 있는 첫 행(편집 중이면 그 말풍선)의 화면 위치를 기억했다가 같은 자리로 되돌린다.
+  function captureScrollAnchor() {
+    const main = document.getElementById('mainContent');
+    if (!main) return null;
+    const wraps = Array.from(main.querySelectorAll('.swipe-wrap'));
+    let idx = 0;
+    let el = null;
+    // 편집 중인 말풍선이 화면 안에 있으면 그 말풍선을 기준으로 삼는다("누른 자리에 그대로")
+    if (editingId) {
+      const cards = Array.from(main.querySelectorAll('.bubble-card'));
+      const target = cards.find(c => c.dataset.memoId === String(editingId));
+      const wrap = target && target.closest('.swipe-wrap');
+      if (wrap) {
+        const r = wrap.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < window.innerHeight) el = wrap;
+      }
+    }
+    if (el) {
+      idx = wraps.indexOf(el);
+      if (idx < 0) el = null;
+    }
+    if (!el) {
+      for (let i = 0; i < wraps.length; i++) {
+        if (wraps[i].getBoundingClientRect().bottom > 0) { idx = i; el = wraps[i]; break; }
+      }
+    }
+    return { y: window.scrollY, idx: idx, top: el ? el.getBoundingClientRect().top : 0 };
+  }
+  function restoreScrollAnchor(anchor) {
+    if (!anchor) return;
+    const main = document.getElementById('mainContent');
+    const wraps = main ? main.querySelectorAll('.swipe-wrap') : [];
+    const el = wraps[anchor.idx];
+    if (!el) {
+      if (Math.abs(window.scrollY - anchor.y) > 1) window.scrollTo(0, anchor.y);
+      return;
+    }
+    const delta = el.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
   }
 
   function buildTimelineRows(items, isSearch = false) {
@@ -2827,6 +2907,7 @@
       const isNum = /^[0-9]+(\.[0-9]+)?$/.test(m.text.trim());
       const calcSign = calcMode ? calcSelected.get(m.id) : null;
       card.className = 'bubble-card' + (isNum && editingId !== m.id ? ' num-only' : '') + (calcSign === 1 ? ' calc-plus' : calcSign === -1 ? ' calc-minus' : '');
+      card.dataset.memoId = m.id;
       if (m.id === highlightMemoId) {
         card.style.fontWeight = '700';
         card.style.borderColor = 'var(--accent-strong)';
@@ -2835,23 +2916,30 @@
       }
 
       if (editingId === m.id) {
+        card.classList.add('editing');
+        const wrapBox = document.createElement('div');
+        wrapBox.className = 'memo-edit-wrap';
+        wrapBox.dataset.memoId = m.id;
         const ta = document.createElement('textarea');
         ta.className = 'memo-edit-ta';
         ta.value = m.text;
         ta.rows = 1;
         ta.spellcheck = false;
-        card.classList.add('editing');
         let saved = false;
         const openedAt = Date.now();
         const commitEdit = () => {
           if (saved || Date.now() - openedAt < 200) return;
           saved = true;
-          editingId = null;
           const nextTxt = ta.value;
-          if ((nextTxt.trim() || (m.photos && m.photos.length)) && nextTxt !== m.text) {
+          // 다른 말풍선을 눌러 편집이 그쪽으로 넘어갔으면 그 상태를 건드리지 않고 글만 저장한다
+          const movedOn = editingId !== null && editingId !== m.id;
+          const hasContent = nextTxt.trim() || (m.photos && m.photos.length);
+          if (hasContent && nextTxt !== m.text) {
             triggerHaptic(10);
-            updateMemo(m.id, m.date, m.time, nextTxt);
-          } else {
+            if (movedOn) storeMemoText(m.id, nextTxt);
+            else updateMemo(m.id, m.date, m.time, nextTxt);
+          } else if (!movedOn) {
+            editingId = null;
             render();
           }
         };
@@ -2868,10 +2956,12 @@
             render();
           }
         });
-        card.appendChild(ta);
+        wrapBox.appendChild(ta);
+        card.appendChild(wrapBox);
         fitMemoEditBox(ta);
         setTimeout(() => {
-          ta.focus();
+          // preventScroll: iOS가 확대·강제 스크롤로 화면을 딴 데로 옮기지 않게 한다
+          try { ta.focus({ preventScroll: true }); } catch { ta.focus(); }
           fitMemoEditBox(ta);
           const len = ta.value.length;
           try { ta.setSelectionRange(len, len); } catch {}
@@ -3080,6 +3170,13 @@
   }
 
   function renderMain(allMemos) {
+    // 다시 그리는 사이 문서 높이가 줄어 스크롤이 맨 위로 튀는 것을 막고, 보던 자리를 그대로 되돌린다
+    const anchor = (currentTab === 'timeline' || currentTab === 'tags' || currentTab === 'search') ? captureScrollAnchor() : null;
+    renderMainContent(allMemos);
+    if (anchor) restoreScrollAnchor(anchor);
+  }
+
+  function renderMainContent(allMemos) {
     const main = document.getElementById('mainContent');
     main.innerHTML = '';
 
