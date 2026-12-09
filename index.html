@@ -2794,6 +2794,19 @@
     if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
   }
 
+  // 편집 중에 다른 말풍선을 누르면 blur가 먼저 와 화면을 다시 그리고, 그때 누른 말풍선이 사라져
+  // 탭이 먹히지 않는다. 누른 말풍선을 미리 기억해 두고, 그 경우에는 다시 그리기를 미른다.
+  let pendingBubbleTapId = null;
+  let pendingBubbleTapAt = 0;
+  ['pointerdown', 'touchstart'].forEach((evt) => {
+    document.addEventListener(evt, (e) => {
+      const t = e.target;
+      const card = t && t.closest ? t.closest('.bubble-card') : null;
+      pendingBubbleTapId = card ? card.dataset.memoId : null;
+      pendingBubbleTapAt = Date.now();
+    }, { passive: true, capture: true });
+  });
+
   function buildTimelineRows(items, isSearch = false) {
     const list = document.createElement('div');
     list.className = 'timeline-rows';
@@ -2880,7 +2893,7 @@
         tInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitTime(); });
         tBox.appendChild(tInp);
         row.appendChild(tBox);
-        setTimeout(() => { tInp.focus(); if (tInp.showPicker) { try { tInp.showPicker(); } catch {} } }, 30);
+        setTimeout(() => { try { tInp.focus({ preventScroll: true }); } catch { tInp.focus(); } if (tInp.showPicker) { try { tInp.showPicker(); } catch {} } }, 30);
       } else {
         const pill = document.createElement('button');
         pill.type = 'button';
@@ -2931,16 +2944,22 @@
           if (saved || Date.now() - openedAt < 200) return;
           saved = true;
           const nextTxt = ta.value;
-          // 다른 말풍선을 눌러 편집이 그쪽으로 넘어갔으면 그 상태를 건드리지 않고 글만 저장한다
-          const movedOn = editingId !== null && editingId !== m.id;
           const hasContent = nextTxt.trim() || (m.photos && m.photos.length);
           if (hasContent && nextTxt !== m.text) {
             triggerHaptic(10);
-            if (movedOn) storeMemoText(m.id, nextTxt);
-            else updateMemo(m.id, m.date, m.time, nextTxt);
-          } else if (!movedOn) {
-            editingId = null;
+            storeMemoText(m.id, nextTxt);
+          }
+          if (editingId !== m.id) return;
+          // 다른 말풍선을 눌러 편집이 그쪽으로 넘어가는 중이면 화면을 다시 그리지 않는다(그 탭이 그린다)
+          const tappedOther = pendingBubbleTapId && pendingBubbleTapId !== String(m.id) && Date.now() - pendingBubbleTapAt < 1200;
+          editingId = null;
+          if (!tappedOther) {
             render();
+          } else {
+            // 탭이 끝나지 않았거나(스크롤 등) 다른 곳을 누른 경우를 대비해 잠시 뒤 한 번 정리한다
+            setTimeout(() => {
+              if (editingId === null && document.querySelector('.bubble-card.editing')) render();
+            }, 450);
           }
         };
         ta.addEventListener('click', (e) => e.stopPropagation());
