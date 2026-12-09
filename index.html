@@ -547,6 +547,40 @@
     min-width: 36px;
     text-align: center;
   }
+  /* 말풍선을 눌러 고칠 때: 평소 글씨보다 2px만 키우고(13~17px), 말풍선은 내용 폭에 맞춘다. */
+  .bubble-card.editing {
+    min-width: 64px;
+    padding: 8px 13px;
+    box-shadow: var(--glass-edge), inset 0 0 0 1.5px var(--accent-soft);
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .bubble-card.editing .memo-edit-ta {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .memo-edit-ta {
+    display: block;
+    width: 64px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--custom-font);
+    font-size: clamp(13px, calc(var(--memo-font-size, 11px) + 2px), 17px) !important;
+    line-height: 1.45;
+    letter-spacing: inherit;
+    resize: none;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-word;
+    caret-color: var(--accent-deep);
+    -webkit-user-select: text;
+    user-select: text;
+  }
   .memo-photos {
     display: flex;
     flex-wrap: wrap;
@@ -1445,7 +1479,9 @@
   .confirm-desc { font-size: 13px; color: var(--text-sub); line-height: 1.45; margin-bottom: 14px; }
   .confirm-btns { display: flex; gap: 8px; }
   .confirm-btns button { flex: 1; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
-  input, textarea, select { font-size: 16px !important; font-family: var(--custom-font) !important; }
+  /* iOS 자동 확대를 막으려고 입력칸은 16px로 두되, 말풍선 인라인 수정용 textarea는
+     평소 글씨보다 살짝 큰 크기를 따로 쓰도록 이 규칙에서 뺀다. */
+  input:not(.memo-edit-ta), textarea:not(.memo-edit-ta), select { font-size: 16px !important; font-family: var(--custom-font) !important; }
   input[type="time"]::-webkit-datetime-edit,
   input[type="time"]::-webkit-datetime-edit-fields-wrapper,
   input[type="time"]::-webkit-datetime-edit-text,
@@ -2639,6 +2675,45 @@
     });
   }
 
+  // 말풍선을 눌러 고칠 때, 편집칸 폭을 내용 길이에 맞추고 높이는 줄바꿈만큼만 늘린다.
+  let memoEditProbe = null;
+  function fitMemoEditBox(ta) {
+    if (!ta) return;
+    if (!memoEditProbe) {
+      memoEditProbe = document.createElement('span');
+      memoEditProbe.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(memoEditProbe);
+    }
+    const ps = memoEditProbe.style;
+    memoEditProbe.className = 'memo-edit-ta';
+    ps.position = 'absolute';
+    ps.left = '-9999px';
+    ps.top = '0';
+    ps.visibility = 'hidden';
+    ps.pointerEvents = 'none';
+    ps.whiteSpace = 'pre';
+    ps.display = 'inline-block';
+    ps.width = 'auto';
+    ps.height = 'auto';
+    let widest = 0;
+    String(ta.value || '').split('\n').forEach(line => {
+      memoEditProbe.textContent = line.length ? line : ' ';
+      widest = Math.max(widest, memoEditProbe.getBoundingClientRect().width);
+    });
+    const row = ta.closest('.entry-row') || ta.parentElement;
+    let rowW = row ? row.clientWidth : 0;
+    if (!rowW) {
+      const mainEl = document.getElementById('mainContent');
+      rowW = (mainEl && mainEl.clientWidth) || window.innerWidth;
+    }
+    // 시간 알약(54px) + 간격(8px) + 말풍선 패딩·테두리(28px)를 뺀 만큼까지만 넓힌다.
+    const maxW = Math.max(96, rowW - 96);
+    const w = Math.min(maxW, Math.max(64, Math.ceil(widest) + 2));
+    ta.style.width = w + 'px';
+    ta.style.height = 'auto';
+    if (ta.scrollHeight > 0) ta.style.height = ta.scrollHeight + 'px';
+  }
+
   function buildTimelineRows(items, isSearch = false) {
     const list = document.createElement('div');
     list.className = 'timeline-rows';
@@ -2761,9 +2836,11 @@
 
       if (editingId === m.id) {
         const ta = document.createElement('textarea');
+        ta.className = 'memo-edit-ta';
         ta.value = m.text;
-        ta.rows = Math.max(1, (m.text || '').split('\n').length);
-        ta.style.cssText = 'width:100%;min-width:120px;border:none;outline:none;background:transparent;color:var(--text);font-family:var(--custom-font);font-size:16px;line-height:1.45;resize:none;padding:0;margin:0;display:block;';
+        ta.rows = 1;
+        ta.spellcheck = false;
+        card.classList.add('editing');
         let saved = false;
         const openedAt = Date.now();
         const commitEdit = () => {
@@ -2779,6 +2856,7 @@
           }
         };
         ta.addEventListener('click', (e) => e.stopPropagation());
+        ta.addEventListener('input', () => fitMemoEditBox(ta));
         ta.addEventListener('blur', commitEdit);
         ta.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
@@ -2791,8 +2869,10 @@
           }
         });
         card.appendChild(ta);
+        fitMemoEditBox(ta);
         setTimeout(() => {
           ta.focus();
+          fitMemoEditBox(ta);
           const len = ta.value.length;
           try { ta.setSelectionRange(len, len); } catch {}
         }, 30);
