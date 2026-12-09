@@ -3192,6 +3192,9 @@
     // 다시 그리는 사이 문서 높이가 줄어 스크롤이 맨 위로 튀는 것을 막고, 보던 자리를 그대로 되돌린다
     const anchor = (currentTab === 'timeline' || currentTab === 'tags' || currentTab === 'search') ? captureScrollAnchor() : null;
     renderMainContent(allMemos);
+    // 편집칸은 화면에 붙은 뒤에야 폭·높이를 제대로 잰다(안 붙은 상태에서는 높이가 0으로 잡힌다)
+    const openEditor = document.querySelector('.memo-edit-wrap .memo-edit-ta');
+    if (openEditor) fitMemoEditBox(openEditor);
     if (anchor) restoreScrollAnchor(anchor);
   }
 
