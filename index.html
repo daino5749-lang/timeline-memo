@@ -1970,6 +1970,115 @@
     render();
   }
   loadCustomFont();
+
+  const photoMemCache = new Map();
+  let photoDBPromise = null;
+  function openPhotoDB() {
+    if (photoDBPromise) return photoDBPromise;
+    photoDBPromise = new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open('TimelineMemoPhotos', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) { reject(e); }
+    });
+    return photoDBPromise;
+  }
+  async function savePhotosToIDB(entries) {
+    if (!entries || !entries.length) return true;
+    const db = await openPhotoDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('photos', 'readwrite');
+      const store = tx.objectStore('photos');
+      entries.forEach(([k, v]) => {
+        photoMemCache.set(k, v);
+        store.put(v, k);
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function getPhotoFromIDB(key) {
+    if (!key) return null;
+    if (photoMemCache.has(key)) return photoMemCache.get(key);
+    try {
+      const db = await openPhotoDB();
+      const val = await new Promise((resolve) => {
+        const tx = db.transaction('photos', 'readonly');
+        const req = tx.objectStore('photos').get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      if (val) photoMemCache.set(key, val);
+      return val;
+    } catch { return null; }
+  }
+  function hasMemoPhotos(m) {
+    return (Array.isArray(m.photos) && m.photos.length > 0) || (Array.isArray(m.photoRefs) && m.photoRefs.length > 0);
+  }
+  function memoPhotoCount(m) {
+    if (Array.isArray(m.photos) && m.photos.length) return m.photos.length;
+    if (Array.isArray(m.photoRefs) && m.photoRefs.length) return m.photoRefs.length;
+    return 0;
+  }
+  function getMemoPhotoItems(m) {
+    if (Array.isArray(m.photos) && m.photos.length) return m.photos.map(src => ({ src, ref: null }));
+    if (Array.isArray(m.photoRefs) && m.photoRefs.length) return m.photoRefs.map(ref => ({ src: photoMemCache.get(ref) || null, ref }));
+    return [];
+  }
+  async function hydrateMemosPhotos(memos) {
+    const out = [];
+    for (const m of memos) {
+      if (Array.isArray(m.photoRefs) && m.photoRefs.length && (!m.photos || !m.photos.length)) {
+        const photos = [];
+        for (const ref of m.photoRefs) {
+          const val = await getPhotoFromIDB(ref);
+          if (val) photos.push(val);
+        }
+        const clone = { ...m };
+        delete clone.photoRefs;
+        if (photos.length) clone.photos = photos;
+        out.push(clone);
+      } else {
+        out.push(m);
+      }
+    }
+    return out;
+  }
+  let _photoMigrating = false;
+  async function migratePhotosToIDB() {
+    if (_photoMigrating) return;
+    _photoMigrating = true;
+    try {
+      const all = loadMemos();
+      const targets = all.filter(m => Array.isArray(m.photos) && m.photos.length > 0);
+      if (!targets.length) return;
+      for (const m of targets) {
+        const entries = [];
+        const refs = [];
+        m.photos.forEach((src, idx) => {
+          const key = `p_${m.id}_${idx}`;
+          entries.push([key, src]);
+          refs.push(key);
+        });
+        await savePhotosToIDB(entries);
+        const raw = localStorage.getItem(MEMO_PREFIX + m.id);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          delete obj.photos;
+          obj.photoRefs = refs;
+          localStorage.setItem(MEMO_PREFIX + m.id, JSON.stringify(obj));
+        }
+      }
+      invalidateMemosCache();
+    } catch {} finally {
+      _photoMigrating = false;
+    }
+  }
   const THEMES = [
     { id: '#dfb6bb', name: '로즈핑크', color: '#dfb6bb' },
     { id: 'pink', name: '핑크', color: '#ef9cb8' },
@@ -2199,10 +2308,11 @@
         }
       });
     } catch (e) { console.error(e); }
+    invalidateMemosCache();
     const today = todayStr();
     const dates = new Set();
     loadMemos().forEach(m => {
-      if (m.date && m.date >= SUMMARY_START_DATE && m.date < today && (!m.photos || !m.photos.length) && isCountableMemo(m.text)) {
+      if (m.date && m.date >= SUMMARY_START_DATE && m.date < today && !hasMemoPhotos(m) && isCountableMemo(m.text)) {
         dates.add(m.date);
       }
     });
@@ -2356,7 +2466,11 @@
     localStorage.setItem(CFG_INSTANT_KEY, val ? '1' : '0');
   }
 
+  let _memosCache = null;
+  function invalidateMemosCache() { _memosCache = null; }
+
   function loadMemos() {
+    if (_memosCache) return _memosCache;
     const items = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -2368,12 +2482,13 @@
       }
     }
     items.sort((a, b) => {
-      const dc = (a.date || '').localeCompare(b.date || '');
-      if (dc !== 0) return dc;
-      const tc = (a.time || '').localeCompare(b.time || '');
-      if (tc !== 0) return tc;
+      const ad = a.date || '', bd = b.date || '';
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      const at = a.time || '', bt = b.time || '';
+      if (at !== bt) return at < bt ? -1 : 1;
       return (a.ts || 0) - (b.ts || 0);
     });
+    _memosCache = items;
     return items;
   }
 
@@ -2419,9 +2534,31 @@
     const ts = new Date(yy, mm - 1, dd, now.getHours(), now.getMinutes(), now.getSeconds()).getTime();
     const id = `${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
     const obj = { id, date: targetDate, time: tStr, ts, text: clean };
-    if (cleanPhotos.length) obj.photos = cleanPhotos;
+    if (cleanPhotos.length) {
+      const entries = [];
+      const refs = [];
+      cleanPhotos.forEach((src, idx) => {
+        const key = `p_${id}_${idx}`;
+        entries.push([key, src]);
+        refs.push(key);
+      });
+      obj.photoRefs = refs;
+      savePhotosToIDB(entries).catch(() => {
+        try {
+          const raw = localStorage.getItem(MEMO_PREFIX + id);
+          if (raw) {
+            const cur = JSON.parse(raw);
+            delete cur.photoRefs;
+            cur.photos = cleanPhotos;
+            localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(cur));
+            invalidateMemosCache();
+          }
+        } catch {}
+      });
+    }
     try {
       localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(obj));
+      invalidateMemosCache();
     } catch {
       showToast('저장 공간이 부족해요. 사진을 줄여서 올려 보세요');
       return;
@@ -2448,6 +2585,7 @@
       const [hh, mi] = obj.time.split(':').map(Number);
       obj.ts = new Date(yy, mm - 1, dd, hh, mi, 0).getTime();
       localStorage.setItem(key, JSON.stringify(obj));
+      invalidateMemosCache();
     } catch {}
     editingId = null;
     activeMemoId = null;
@@ -2462,6 +2600,10 @@
     try {
       const obj = JSON.parse(raw);
       obj.text = newText.trim();
+      localStorage.setItem(key, JSON.stringify(obj));
+      invalidateMemosCache();
+    } catch {}
+  }
       localStorage.setItem(key, JSON.stringify(obj));
     } catch {}
   }
@@ -2487,6 +2629,7 @@
       const obj = JSON.parse(raw);
       delete obj.deletedAt;
       localStorage.setItem(MEMO_PREFIX + id, JSON.stringify(obj));
+      invalidateMemosCache();
     } catch {}
     localStorage.removeItem(TRASH_PREFIX + id);
     render();
@@ -2501,6 +2644,7 @@
       localStorage.setItem(TRASH_PREFIX + id, JSON.stringify({ ...backup, deletedAt: Date.now() }));
     }
     localStorage.removeItem(MEMO_PREFIX + id);
+    invalidateMemosCache();
     confirmDeleteId = null;
     activeMemoId = null;
     render();
@@ -2533,6 +2677,8 @@
             }
           }
         });
+        invalidateMemosCache();
+        setTimeout(() => { migratePhotosToIDB(); }, 50);
         if (!Array.isArray(parsed) && parsed.settings && typeof parsed.settings === 'object') {
           Object.entries(parsed.settings).forEach(([k, v]) => {
             if (typeof v === 'string') localStorage.setItem(k, v);
@@ -2944,7 +3090,7 @@
           if (saved || Date.now() - openedAt < 200) return;
           saved = true;
           const nextTxt = ta.value;
-          const hasContent = nextTxt.trim() || (m.photos && m.photos.length);
+          const hasContent = nextTxt.trim() || hasMemoPhotos(m);
           if (hasContent && nextTxt !== m.text) {
             triggerHaptic(10);
             storeMemoText(m.id, nextTxt);
@@ -2993,10 +3139,11 @@
           body.appendChild(span);
           card.appendChild(body);
         }
-        if (Array.isArray(m.photos) && m.photos.length) {
+        if (hasMemoPhotos(m)) {
           const hidePhotos = !isSearch && (localStorage.getItem('cfg_hide_timeline_photos') ?? '1') === '1';
           if (!window.revealedPhotoMemoIds) window.revealedPhotoMemoIds = new Set();
           const isRevealed = !hidePhotos || window.revealedPhotoMemoIds.has(m.id);
+          const pCnt = memoPhotoCount(m);
 
           const pWrap = document.createElement('div');
           pWrap.className = 'memo-photos';
@@ -3005,7 +3152,7 @@
             revBtn.type = 'button';
             revBtn.className = 'act-btn';
             revBtn.style.cssText = 'font-size:13px;padding:4px 9px;border-radius:10px;line-height:1.2;';
-            revBtn.textContent = m.photos.length > 1 ? `📷 ${m.photos.length}` : '📷';
+            revBtn.textContent = pCnt > 1 ? `📷 ${pCnt}` : '📷';
             revBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               window.revealedPhotoMemoIds.add(m.id);
@@ -3013,14 +3160,19 @@
             });
             pWrap.appendChild(revBtn);
           } else {
-            m.photos.forEach(src => {
+            getMemoPhotoItems(m).forEach(({ src, ref }) => {
               const im = document.createElement('img');
               im.className = 'memo-photo-thumb';
-              im.src = src;
               im.alt = '첨부 사진';
+              if (src) {
+                im.src = src;
+              } else if (ref) {
+                getPhotoFromIDB(ref).then((url) => { if (url) im.src = url; });
+              }
               im.addEventListener('click', (e) => {
                 e.stopPropagation();
-                document.getElementById('lightboxImg').src = src;
+                if (!im.src) return;
+                document.getElementById('lightboxImg').src = im.src;
                 document.getElementById('lightbox').classList.add('open');
               });
               pWrap.appendChild(im);
@@ -3260,7 +3412,7 @@
       inp.addEventListener('input', (e) => { searchQuery = e.target.value; renderSearchResults(allMemos); });
       card.appendChild(inp);
 
-      const photoCount = allMemos.filter(m => Array.isArray(m.photos) && m.photos.length > 0).length;
+      const photoCount = allMemos.filter(m => hasMemoPhotos(m)).length;
       const filterRow = document.createElement('div');
       filterRow.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;';
       const allChip = document.createElement('button');
@@ -3622,6 +3774,7 @@
                         localStorage.removeItem(MEMO_PREFIX + mm.id);
                       }
                     });
+                    invalidateMemosCache();
                   } else {
                     const nextSum = nextEntries.reduce((a, b) => a + (Number(b.val) || 0), 0);
                     localStorage.setItem(SUMMARY_PREFIX + s.date, JSON.stringify({
@@ -4196,6 +4349,7 @@
                 localStorage.setItem(MEMO_PREFIX + clean.id, JSON.stringify(clean));
                 localStorage.removeItem(TRASH_PREFIX + t.id);
               });
+              invalidateMemosCache();
               render();
               showToast(`${trashItems.length}건을 모두 복구했어요`);
             });
@@ -4257,6 +4411,7 @@
                 cnt++;
               }
             });
+            invalidateMemosCache();
             trashSelectMode = false;
             render();
             showToast(`${cnt}건을 복구했어요`);
@@ -4455,7 +4610,7 @@
               info.style.cssText = 'min-width:0;flex:1;';
               const meta = document.createElement('div');
               meta.style.cssText = 'font-size:11.5px;color:var(--text-muted);';
-              const pCnt = (t.photos && t.photos.length) ? ` · 사진 ${t.photos.length}장` : '';
+              const pCnt = memoPhotoCount(t) ? ` · 사진 ${memoPhotoCount(t)}장` : '';
               meta.textContent = `${t.time || ''}${pCnt}`;
               const txt = document.createElement('div');
               txt.style.cssText = 'font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
@@ -4510,7 +4665,7 @@
     if (!q && !photoOnly) return;
 
     let matched = allMemos;
-    if (photoOnly) matched = matched.filter(m => Array.isArray(m.photos) && m.photos.length > 0);
+    if (photoOnly) matched = matched.filter(m => hasMemoPhotos(m));
     if (q) matched = matched.filter(m => (m.text || '').toLowerCase().includes(q) || (m.date || '').includes(q));
 
     if (!matched.length) {
@@ -4522,14 +4677,19 @@
       const grid = document.createElement('div');
       grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;';
       sorted.forEach(m => {
-        (m.photos || []).forEach(src => {
+        getMemoPhotoItems(m).forEach(({ src, ref }) => {
           const item = document.createElement('div');
           item.style.cssText = 'position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:var(--surface);cursor:pointer;';
           const img = document.createElement('img');
-          img.src = src;
+          if (src) {
+            img.src = src;
+          } else if (ref) {
+            getPhotoFromIDB(ref).then((url) => { if (url) img.src = url; });
+          }
           img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
           img.addEventListener('click', () => {
-            document.getElementById('lightboxImg').src = src;
+            if (!img.src) return;
+            document.getElementById('lightboxImg').src = img.src;
             document.getElementById('lightbox').classList.add('open');
           });
           const badge = document.createElement('div');
@@ -4576,23 +4736,29 @@
       else if (k.startsWith('numsum_')) numsumSnap[k] = localStorage.getItem(k);
       else if (k.startsWith('trash_')) trashSnap[k] = localStorage.getItem(k);
     }
-    const fullBackup = {
-      version: 2,
-      memos: allMemos,
-      settings: settingsSnap,
-      numsum: numsumSnap,
-      trash: trashSnap,
-      emoTrash: localStorage.getItem('emo_trash_list') || '[]'
+    const setJsonPayload = (memosList) => {
+      const fullBackup = {
+        version: 2,
+        memos: memosList,
+        settings: settingsSnap,
+        numsum: numsumSnap,
+        trash: trashSnap,
+        emoTrash: localStorage.getItem('emo_trash_list') || '[]'
+      };
+      const jsonStr = JSON.stringify(fullBackup);
+      const jsonBlob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const jsonLink = document.getElementById('exportJsonLink');
+      if (jsonLink.dataset.url) URL.revokeObjectURL(jsonLink.dataset.url);
+      const jsonUrl = URL.createObjectURL(jsonBlob);
+      jsonLink.dataset.url = jsonUrl;
+      jsonLink.href = jsonUrl;
+      jsonLink.download = `Memo_${stamp}.json`;
+      window._lastExportJsonPayload = { filename: `Memo_${stamp}.json`, content: jsonStr, mime: 'application/json;charset=utf-8' };
     };
-    const jsonStr = JSON.stringify(fullBackup);
-    const jsonBlob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const jsonLink = document.getElementById('exportJsonLink');
-    if (jsonLink.dataset.url) URL.revokeObjectURL(jsonLink.dataset.url);
-    const jsonUrl = URL.createObjectURL(jsonBlob);
-    jsonLink.dataset.url = jsonUrl;
-    jsonLink.href = jsonUrl;
-    jsonLink.download = `Memo_${stamp}.json`;
-    window._lastExportJsonPayload = { filename: `Memo_${stamp}.json`, content: jsonStr, mime: 'application/json;charset=utf-8' };
+    setJsonPayload(allMemos);
+    if (allMemos.some(m => Array.isArray(m.photoRefs) && m.photoRefs.length)) {
+      hydrateMemosPhotos(allMemos).then(setJsonPayload).catch(() => {});
+    }
     updateBackupReminderUI();
   }
 
@@ -5009,6 +5175,7 @@
         deleted++;
       }
     });
+    invalidateMemosCache();
     calcMode = false;
     calcSelected.clear();
     confirmDeleteId = null;
@@ -5205,6 +5372,7 @@
   document.getElementById('toastUndoBtn').addEventListener('click', () => {
     if (!lastDeletedMemo) return;
     localStorage.setItem(MEMO_PREFIX + lastDeletedMemo.id, JSON.stringify(lastDeletedMemo));
+    invalidateMemosCache();
     localStorage.removeItem(TRASH_PREFIX + lastDeletedMemo.id);
     lastDeletedMemo = null;
     document.getElementById('toastBar').classList.remove('open');
@@ -5212,6 +5380,7 @@
   });
 
   rollupPastNumbers();
+  invalidateMemosCache();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && rollupPastNumbers() > 0) render();
   });
@@ -5705,6 +5874,7 @@
 
   render();
   jumpToLatestMemoOnce();
+  setTimeout(() => { migratePhotosToIDB(); }, 250);
 })();
 </script>
 <input type="checkbox" id="hapticSwitch" switch style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" aria-hidden="true" tabindex="-1">

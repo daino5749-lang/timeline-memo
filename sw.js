@@ -1,5 +1,5 @@
 /* 타임라인 메모 — 앱 셸 캐시 (버전 이름을 올리면 이전 캐시는 자동 삭제됨) */
-const CACHE_NAME = 'memo-cache-v9';
+const CACHE_NAME = 'memo-cache-v10';
 const APP_SHELL = ['./', './index.html', './icon-v4.png'];
 
 function abs(path) {
@@ -42,24 +42,19 @@ self.addEventListener('fetch', (event) => {
 
   const cachePromise = caches.open(CACHE_NAME);
 
-  // 화면을 그린 뒤 백그라운드에서 서버 응답으로 캐시를 갱신하기 위한 요청 (HTTP 캐시를 거치지 않음)
-  let networkPromise;
-  try {
-    networkPromise = fetch(new Request(req, { cache: 'no-cache' }));
-  } catch (e) {
-    networkPromise = fetch(req);
+  function revalidateInBackground() {
+    let reqNet;
+    try { reqNet = new Request(req, { cache: 'no-cache' }); } catch (e) { reqNet = req; }
+    return fetch(reqNet).then(async (res) => {
+      if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
+        try {
+          const cache = await cachePromise;
+          await cache.put(req, res.clone());
+        } catch (e) {}
+      }
+      return res;
+    });
   }
-  networkPromise = networkPromise.then(async (res) => {
-    if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
-      try {
-        const cache = await cachePromise;
-        await cache.put(req, res.clone());
-      } catch (e) {}
-    }
-    return res;
-  });
-
-  try { event.waitUntil(networkPromise.then(() => {}).catch(() => {})); } catch (e) {}
 
   event.respondWith((async () => {
     let cache = null;
@@ -73,11 +68,14 @@ self.addEventListener('fetch', (event) => {
       }
     }
 
-    // 캐시에 있으면 네트워크를 기다리지 않고 바로 응답 (오프라인에서도 즉시 열림)
-    if (cached) return cached;
+    // 캐시에 있으면 네트워크를 기다리지 않고 즉시 응답 (백그라운드 갱신은 부팅 후 조용히 처리)
+    if (cached) {
+      setTimeout(() => { revalidateInBackground().catch(() => {}); }, 1200);
+      return cached;
+    }
 
     try {
-      return await networkPromise;
+      return await revalidateInBackground();
     } catch (err) {
       let fallback = null;
       if (cache) {
