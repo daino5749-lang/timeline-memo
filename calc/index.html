@@ -2878,14 +2878,16 @@
     const a = document.createElement('a');
     const d = new Date();
     const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mm = String(d.getMinutes()).padStart(2,'0');
     a.href = url;
-    a.download = `MemoCalc_backup_${ds}.json`;
+    a.download = `MemoCalc_backup_${ds}_${hh}.${mm}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     closeAllModals();
-    showToast('백업 파일을 저장했어요');
+    showToast(`백업 저장 완료 (${hh}:${mm})`);
   });
 
   document.getElementById('importBackupInput').addEventListener('change', (e) => {
