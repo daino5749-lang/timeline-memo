@@ -602,6 +602,19 @@
     white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .ptr-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 0;
+    overflow: hidden;
+    color: var(--theme);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--paper);
+    transition: height 0.16s ease;
+  }
 </style>
 </head>
 <body>
@@ -617,6 +630,7 @@
       </div>
     </header>
     <div class="paper-scroll" id="paperScroll">
+      <div class="ptr-indicator" id="ptrIndicator">↓ 당겨서 새로고침</div>
       <table class="notebook-table" id="notebookTable"></table>
       <div class="add-row-bar">
         <button class="add-row-btn" id="addRowBtn">+ 행 추가</button>
@@ -1422,12 +1436,18 @@
     updateTotalBar();
   });
 
-  // Smooth GPU pinch-to-zoom
+  // Smooth GPU pinch-to-zoom & Pull-to-refresh
+  const ptrIndicator = document.getElementById('ptrIndicator');
+  let ptrStartY = 0;
+  let ptrPulling = false;
+  let ptrReady = false;
   let pinchDist = 0;
   let pinchStartZoom = 100;
   let pinchTarget = 100;
   paperScroll.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
+      ptrPulling = false;
+      ptrIndicator.style.height = '0px';
       pinchDist = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
@@ -1436,6 +1456,10 @@
       pinchTarget = pinchStartZoom;
       notebookTable.style.transformOrigin = 'top left';
       notebookTable.style.willChange = 'transform';
+    } else if (e.touches.length === 1 && paperScroll.scrollTop <= 0) {
+      ptrStartY = e.touches[0].clientY;
+      ptrPulling = true;
+      ptrReady = false;
     }
   }, { passive: true });
   paperScroll.addEventListener('touchmove', (e) => {
@@ -1447,6 +1471,15 @@
       );
       pinchTarget = Math.min(160, Math.max(55, pinchStartZoom * (d / pinchDist)));
       notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 100)})`;
+    } else if (ptrPulling && e.touches.length === 1 && paperScroll.scrollTop <= 0) {
+      const dy = e.touches[0].clientY - ptrStartY;
+      if (dy > 12) {
+        const h = Math.min(54, Math.round((dy - 12) * 0.55));
+        ptrIndicator.style.transition = 'none';
+        ptrIndicator.style.height = h + 'px';
+        ptrReady = dy > 82;
+        ptrIndicator.textContent = ptrReady ? '↻ 놓으면 새로고침' : '↓ 당겨서 새로고침';
+      }
     }
   }, { passive: false });
   paperScroll.addEventListener('touchend', (e) => {
@@ -1457,6 +1490,17 @@
       meta.zoom = Math.round(pinchTarget);
       saveMeta();
       renderTable();
+    }
+    if (ptrPulling && e.touches.length === 0) {
+      ptrPulling = false;
+      ptrIndicator.style.transition = 'height 0.16s ease';
+      if (ptrReady) {
+        ptrIndicator.textContent = '새로고침 중…';
+        ptrIndicator.style.height = '40px';
+        setTimeout(() => { window.location.reload(); }, 180);
+      } else {
+        ptrIndicator.style.height = '0px';
+      }
     }
   }, { passive: true });
 
