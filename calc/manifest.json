@@ -1,0 +1,16 @@
+{
+  "name": "돈 계산기",
+  "short_name": "돈 계산기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf8f9",
+  "theme_color": "#e06c88",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
