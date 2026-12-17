@@ -961,7 +961,6 @@
       <div class="sub-toolbar-right">
         <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
         <button class="hdr-chip-btn" id="backupBtn" style="color:var(--text-muted);">백업</button>
-        <button class="hdr-chip-btn" id="refreshBtn" title="새로고침" style="color:var(--text-muted); padding:0 8px;">↻</button>
       </div>
     </div>
     <div class="paper-scroll" id="paperScroll">
@@ -2968,11 +2967,6 @@
     } catch {}
     window.location.reload();
   }
-
-  document.getElementById('refreshBtn').addEventListener('click', () => {
-    showToast('새로고침 중…');
-    setTimeout(doHardRefresh, 120);
-  });
 
   // Smooth GPU pinch-to-zoom & Pull-to-refresh
   const ptrIndicator = document.getElementById('ptrIndicator');
