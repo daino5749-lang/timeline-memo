@@ -172,7 +172,6 @@
     border-collapse: separate;
     border-spacing: 0;
     width: max-content;
-    min-width: 100%;
     position: relative;
   }
 
@@ -310,11 +309,33 @@
     background: rgba(217, 72, 95, 0.12);
   }
 
-  .add-row-bar {
+  .sub-toolbar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 14px 16px 20px 42px;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 12px 6px 38px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .sub-toolbar::before,
+  .sub-toolbar::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--margin-line);
+    pointer-events: none;
+  }
+  .sub-toolbar::before { left: 26px; }
+  .sub-toolbar::after { left: 30px; }
+  .sub-toolbar-left, .sub-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .add-row-btn {
@@ -625,16 +646,21 @@
       <button class="back-btn" id="toListBtn" title="시트 목록">‹</button>
       <button class="title-btn" id="sheetTitleBtn" title="제목 바꾸기">생활비 계산</button>
       <div class="header-right">
-        <button class="hdr-chip-btn" id="addColHeaderBtn" title="열 추가">+ 열</button>
         <button class="color-circle-btn" id="openThemeBtn" title="테마 색상"></button>
       </div>
     </header>
+    <div class="sub-toolbar">
+      <div class="sub-toolbar-left">
+        <button class="hdr-chip-btn" id="addRowBtn">+ 행</button>
+        <button class="hdr-chip-btn" id="addColHeaderBtn">+ 열</button>
+      </div>
+      <div class="sub-toolbar-right">
+        <button class="hdr-chip-btn" id="backupBtn" style="color:var(--text-muted);">백업</button>
+      </div>
+    </div>
     <div class="paper-scroll" id="paperScroll">
       <div class="ptr-indicator" id="ptrIndicator">↓ 당겨서 새로고침</div>
       <table class="notebook-table" id="notebookTable"></table>
-      <div class="add-row-bar">
-        <button class="add-row-btn" id="addRowBtn">+ 행 추가</button>
-      </div>
     </div>
     <footer class="total-bar">
       <div class="total-left">
@@ -716,6 +742,21 @@
       <button class="m-btn danger" id="confirmOkBtn">삭제</button>
     </div>
   </div>
+
+  <div class="modal-card" id="backupModal" style="display:none;">
+    <h3 class="modal-title">데이터 백업 · 복원</h3>
+    <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted); line-height:1.45;">모든 시트와 테마 색상을 파일로 저장하거나, 저장한 백업 파일을 불러올 수 있어요.</p>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+      <button class="m-btn primary" id="exportBackupBtn" style="height:42px;">⬇️ 백업 파일 저장 (JSON)</button>
+      <label class="m-btn" style="height:42px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+        ⬆️ 백업 파일 불러오기
+        <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;">
+      </label>
+    </div>
+    <div class="modal-row">
+      <button class="m-btn" id="backupCloseBtn">닫기</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -789,6 +830,8 @@
   const nativeColor = document.getElementById('nativeColor');
   const hexInput = document.getElementById('hexInput');
   const confirmModal = document.getElementById('confirmModal');
+  const backupBtn = document.getElementById('backupBtn');
+  const backupModal = document.getElementById('backupModal');
   const toastEl = document.getElementById('toast');
 
   function showToast(msg) {
@@ -948,8 +991,8 @@
   function calcAutoColWidth(col) {
     const z = meta.zoom || 100;
     const fs = Math.max(10, Math.round(15 * z / 100));
-    const pad = Math.round(24 * z / 100);
-    const minW = Math.round(68 * z / 100);
+    const pad = Math.round(22 * z / 100);
+    const minW = Math.round(52 * z / 100);
     const maxW = Math.round(300 * z / 100);
 
     measureCtx.font = `600 ${Math.max(10, Math.round(12 * z / 100))}px Pretendard, sans-serif`;
@@ -1195,6 +1238,7 @@
     colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
+    backupModal.style.display = 'none';
   }
 
   function openColModal(idx) {
@@ -1408,6 +1452,70 @@
   document.getElementById('confirmOkBtn').addEventListener('click', () => {
     if (confirmCallback) confirmCallback();
     closeAllModals();
+  });
+
+  backupBtn.addEventListener('click', () => {
+    renameModal.style.display = 'none';
+    colModal.style.display = 'none';
+    themeModal.style.display = 'none';
+    confirmModal.style.display = 'none';
+    backupModal.style.display = 'block';
+    modalBackdrop.classList.add('open');
+  });
+  document.getElementById('backupCloseBtn').addEventListener('click', closeAllModals);
+
+  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    const allSheets = {};
+    meta.sheets.forEach(s => {
+      try {
+        const raw = localStorage.getItem(SHEET_PREFIX + s.id);
+        allSheets[s.id] = raw ? JSON.parse(raw) : defaultSheet();
+      } catch (e) {
+        allSheets[s.id] = defaultSheet();
+      }
+    });
+    const payload = { version: 1, exportedAt: new Date().toISOString(), meta, sheets: allSheets };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    a.href = url;
+    a.download = `MemoCalc_backup_${ds}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    closeAllModals();
+    showToast('백업 파일을 저장했어요');
+  });
+
+  document.getElementById('importBackupInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || !data.meta || !Array.isArray(data.meta.sheets) || !data.sheets) {
+          showToast('올바른 백업 파일이 아니에요');
+          return;
+        }
+        meta = data.meta;
+        saveMeta();
+        Object.keys(data.sheets).forEach(sid => {
+          localStorage.setItem(SHEET_PREFIX + sid, JSON.stringify(data.sheets[sid]));
+        });
+        loadSheet(meta.activeId);
+        renderTable();
+        closeAllModals();
+        showToast('백업을 불러왔어요');
+      } catch (err) {
+        showToast('파일을 읽을 수 없어요');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   });
 
   modalBackdrop.addEventListener('click', (e) => {
