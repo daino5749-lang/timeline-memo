@@ -355,6 +355,35 @@
     text-align: right;
   }
 
+  .notebook-table tfoot td {
+    height: calc(var(--row-h, 52px) * 0.88);
+    border-top: 2px solid var(--theme);
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    padding: 0 10px;
+    background: var(--theme-soft);
+    font-family: var(--app-font, 'Pretendard', -apple-system, sans-serif);
+    font-size: var(--cell-fs, 15px);
+    font-weight: 700;
+    color: var(--theme);
+    vertical-align: middle;
+  }
+  .notebook-table tfoot td.gutter-sum {
+    padding: 0 5px 0 0;
+    text-align: center;
+    font-size: 12px;
+    border-right: 1px solid var(--margin-line);
+    box-shadow: inset -4px 0 0 0 var(--paper), inset -5px 0 0 0 var(--margin-line);
+  }
+  .notebook-table tfoot td.num-sum {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .notebook-table tfoot td.del-sum {
+    border-right: none;
+    padding: 0;
+  }
+
   .op-btn {
     width: 28px;
     height: 28px;
@@ -1251,6 +1280,9 @@
       numCols.forEach(({ col, idx }) => {
         const opColId = findLinkedOpColId(sheet, idx);
         const val = computeColTotal(sheet, col.id, opColId);
+        const formatted = formatNum(val);
+        const footCell = notebookTable.querySelector(`tfoot td[data-sum-col-id="${col.id}"]`);
+        if (footCell) footCell.textContent = formatted;
         const item = document.createElement('div');
         item.className = 'sum-item';
         if (numCols.length > 1) {
@@ -1264,7 +1296,7 @@
         eq.textContent = '=';
         const v = document.createElement('span');
         v.className = 'sum-val';
-        v.textContent = formatNum(val);
+        v.textContent = formatted;
         item.appendChild(eq);
         item.appendChild(v);
         totalSums.appendChild(item);
@@ -1724,6 +1756,33 @@
     });
 
     notebookTable.appendChild(tbody);
+
+    // Tfoot column sums
+    const tfoot = document.createElement('tfoot');
+    const fRow = document.createElement('tr');
+    const fGutter = document.createElement('td');
+    fGutter.className = 'gutter-sum';
+    fGutter.textContent = 'Σ';
+    fRow.appendChild(fGutter);
+
+    sheet.cols.forEach((col, cIdx) => {
+      const fTd = document.createElement('td');
+      if (col.type === 'number') {
+        fTd.className = 'num-sum';
+        fTd.dataset.sumColId = col.id;
+        const opColId = findLinkedOpColId(sheet, cIdx);
+        fTd.textContent = formatNum(computeColTotal(sheet, col.id, opColId));
+      } else if (cIdx === 0) {
+        fTd.textContent = '합계';
+      }
+      fRow.appendChild(fTd);
+    });
+
+    const fDel = document.createElement('td');
+    fDel.className = 'del-sum';
+    fRow.appendChild(fDel);
+    tfoot.appendChild(fRow);
+    notebookTable.appendChild(tfoot);
     notebookTable.onfocusin = (e) => {
       const td = e.target && e.target.closest ? e.target.closest('td') : null;
       notebookTable.querySelectorAll('thead th.col-active').forEach(el => el.classList.remove('col-active'));
