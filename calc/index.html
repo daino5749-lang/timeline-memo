@@ -1891,8 +1891,24 @@
           });
         }
 
-        td.appendChild(inp);
-        tr.appendChild(td);
+      td.addEventListener('touchstart', (e) => {
+        if (!moveMode) return;
+        if (e.cancelable) e.preventDefault();
+        const t = e.touches[0];
+        if (!t) return;
+        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
+        tr.classList.add('row-dragging');
+        showColGhost(`${rIdx + 1}행`, t.clientX, t.clientY);
+      }, { passive: false });
+      td.addEventListener('pointerdown', (e) => {
+        if (!moveMode || e.pointerType === 'touch') return;
+        e.preventDefault();
+        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
+        tr.classList.add('row-dragging');
+        showColGhost(`${rIdx + 1}행`, e.clientX, e.clientY);
+      });
+      td.appendChild(inp);
+      tr.appendChild(td);
       });
 
       const delTd = document.createElement('td');
@@ -1976,17 +1992,23 @@
     notebookTable.querySelectorAll('.col-drop-left, .col-drop-right').forEach(node => {
       node.classList.remove('col-drop-left', 'col-drop-right');
     });
-    const elAt = document.elementFromPoint(clientX, clientY);
-    const targetCell = elAt ? elAt.closest('th[data-c], td[data-c]') : null;
-    if (targetCell) {
-      const targetC = Number(targetCell.dataset.c);
-      const rect = targetCell.getBoundingClientRect();
-      const isRight = clientX > rect.left + rect.width / 2;
-      dragState.toC = targetC;
-      dragState.insertAfter = isRight;
-      const cls = isRight ? 'col-drop-right' : 'col-drop-left';
-      notebookTable.querySelectorAll(`[data-c="${targetC}"]`).forEach(node => node.classList.add(cls));
+    const ths = Array.from(notebookTable.querySelectorAll('thead th[data-c]'));
+    if (!ths.length) return;
+    let bestTh = ths[0];
+    let bestDist = Infinity;
+    for (const th of ths) {
+      const r = th.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const d = Math.abs(clientX - cx);
+      if (d < bestDist) { bestDist = d; bestTh = th; }
     }
+    const targetC = Number(bestTh.dataset.c);
+    const rect = bestTh.getBoundingClientRect();
+    const isRight = clientX > rect.left + rect.width / 2;
+    dragState.toC = targetC;
+    dragState.insertAfter = isRight;
+    const cls = isRight ? 'col-drop-right' : 'col-drop-left';
+    notebookTable.querySelectorAll(`[data-c="${targetC}"]`).forEach(node => node.classList.add(cls));
   }
 
   function finishColMove() {
@@ -2016,18 +2038,22 @@
     notebookTable.querySelectorAll('tbody tr.row-drop-top, tbody tr.row-drop-bottom').forEach(node => {
       node.classList.remove('row-drop-top', 'row-drop-bottom');
     });
-    const elAt = document.elementFromPoint(clientX, clientY);
-    const targetTr = elAt ? elAt.closest('tbody tr') : null;
-    if (targetTr) {
-      const targetCell = targetTr.querySelector('td[data-r]');
-      if (!targetCell) return;
-      const targetR = Number(targetCell.dataset.r);
-      const rect = targetTr.getBoundingClientRect();
-      const isBottom = clientY > rect.top + rect.height / 2;
-      dragState.toR = targetR;
-      dragState.insertAfter = isBottom;
-      targetTr.classList.add(isBottom ? 'row-drop-bottom' : 'row-drop-top');
-    }
+    const trs = Array.from(notebookTable.querySelectorAll('tbody tr'));
+    if (!trs.length) return;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    trs.forEach((tr, idx) => {
+      const r = tr.getBoundingClientRect();
+      const cy = r.top + r.height / 2;
+      const d = Math.abs(clientY - cy);
+      if (d < bestDist) { bestDist = d; bestIdx = idx; }
+    });
+    const targetTr = trs[bestIdx];
+    const rect = targetTr.getBoundingClientRect();
+    const isBottom = clientY > rect.top + rect.height / 2;
+    dragState.toR = bestIdx;
+    dragState.insertAfter = isBottom;
+    targetTr.classList.add(isBottom ? 'row-drop-bottom' : 'row-drop-top');
   }
 
   function finishRowMove() {
@@ -2065,9 +2091,17 @@
       finishRowMove();
     }
   }, { passive: true });
+  document.addEventListener('touchcancel', () => {
+    if (dragState && dragState.mode === 'col-move') {
+      finishColMove();
+    } else if (dragState && dragState.mode === 'row-move') {
+      finishRowMove();
+    }
+  }, { passive: true });
 
   let cellHoldTimer = null;
   notebookTable.addEventListener('pointerdown', (e) => {
+    if (moveMode) return;
     const td = e.target.closest('td[data-r][data-c]');
     if (!td) return;
     const r = Number(td.dataset.r);
