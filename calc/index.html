@@ -987,6 +987,55 @@
     cursor: pointer;
   }
 
+  .fx-bar {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--paper);
+    border-bottom: 1.5px solid var(--theme);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    flex-shrink: 0;
+  }
+  .fx-bar.open { display: flex; }
+  .fx-chips {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .fx-chips::-webkit-scrollbar { display: none; }
+  .fx-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--theme-soft);
+    color: var(--theme);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .fx-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fx-input {
+    flex: 1;
+    height: 32px;
+    border: 1px solid var(--theme);
+    border-radius: 8px;
+    padding: 0 9px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    background: var(--paper);
+    color: var(--text);
+    outline: none;
+  }
+  .notebook-table td.has-formula .cell-view {
+    color: var(--theme);
+  }
   .toast {
     position: fixed;
     left: 50%;
@@ -1036,12 +1085,32 @@
         <button class="hdr-chip-btn" id="addRowBtn">+ 행</button>
         <button class="hdr-chip-btn" id="addColHeaderBtn">+ 열</button>
         <button class="hdr-chip-btn" id="addOpColBtn" title="수식 부호(±) 열 바로 추가">+ ±</button>
-        <button class="hdr-chip-btn" id="undoBtn" title="되돌리기" style="color:var(--text-muted); opacity:0.4; padding:0 7px;" disabled>↩</button>
-        <button class="hdr-chip-btn" id="redoBtn" title="앞으로가기" style="color:var(--text-muted); opacity:0.4; padding:0 7px;" disabled>↪</button>
+        <button class="hdr-chip-btn" id="fxBtn" title="함수 · 수식 넣기" style="color:var(--theme); font-style:italic; font-weight:800; padding:0 8px;">fx</button>
+        <button class="hdr-chip-btn" id="undoBtn" title="되돌리기" style="color:var(--text); opacity:0.32; padding:0 7px;" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button class="hdr-chip-btn" id="redoBtn" title="앞으로가기" style="color:var(--text); opacity:0.32; padding:0 7px;" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       </div>
       <div class="sub-toolbar-right">
         <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
         <button class="hdr-chip-btn" id="backupBtn" style="color:var(--text-muted);">백업</button>
+      </div>
+    </div>
+    <div class="fx-bar" id="fxBar">
+      <div class="fx-chips">
+        <button class="fx-chip" data-fn="SUM">SUM 합계</button>
+        <button class="fx-chip" data-fn="AVG">AVG 평균</button>
+        <button class="fx-chip" data-fn="MIN">MIN 최소</button>
+        <button class="fx-chip" data-fn="MAX">MAX 최대</button>
+        <button class="fx-chip" data-fn="COUNT">COUNT 개수</button>
+        <button class="fx-chip" data-op="+">+</button>
+        <button class="fx-chip" data-op="-">−</button>
+        <button class="fx-chip" data-op="*">×</button>
+        <button class="fx-chip" data-op="/">÷</button>
+      </div>
+      <div class="fx-row">
+        <span id="fxTargetLabel" style="font-size:11px; font-weight:700; color:var(--theme); white-space:nowrap;">C1</span>
+        <input class="fx-input" id="fxInput" type="text" placeholder="=SUM(C1:C10) 또는 표 칸을 탭하세요">
+        <button class="hdr-chip-btn" id="fxCancelBtn" style="color:var(--text-muted);">취소</button>
+        <button class="hdr-chip-btn" id="fxApplyBtn" style="background:var(--theme); color:var(--theme-text); border-color:var(--theme);">적용</button>
       </div>
     </div>
     <div class="paper-scroll" id="paperScroll">
@@ -1252,13 +1321,13 @@
   function syncUndoRedoBtns() {
     if (undoBtn) {
       undoBtn.disabled = undoStack.length === 0;
-      undoBtn.style.opacity = undoStack.length === 0 ? '0.38' : '1';
-      undoBtn.style.color = undoStack.length === 0 ? 'var(--text-muted)' : 'var(--theme)';
+      undoBtn.style.opacity = undoStack.length === 0 ? '0.32' : '0.88';
+      undoBtn.style.color = 'var(--text)';
     }
     if (redoBtn) {
       redoBtn.disabled = redoStack.length === 0;
-      redoBtn.style.opacity = redoStack.length === 0 ? '0.38' : '1';
-      redoBtn.style.color = redoStack.length === 0 ? 'var(--text-muted)' : 'var(--theme)';
+      redoBtn.style.opacity = redoStack.length === 0 ? '0.32' : '0.88';
+      redoBtn.style.color = 'var(--text)';
     }
   }
 
@@ -1431,9 +1500,106 @@
     return '+';
   }
 
-  function parseNum(val) {
+  function colIdxToLetter(idx) {
+    let s = '';
+    let n = idx;
+    while (n >= 0) {
+      s = String.fromCharCode(65 + (n % 26)) + s;
+      n = Math.floor(n / 26) - 1;
+    }
+    return s;
+  }
+  function letterToColIdx(str) {
+    let n = 0;
+    for (let i = 0; i < str.length; i++) {
+      n = n * 26 + (str.charCodeAt(i) - 64);
+    }
+    return n - 1;
+  }
+  function cellRef(r, c) {
+    return colIdxToLetter(c) + (r + 1);
+  }
+  function getRangeNums(refStr, sObj, visited) {
+    const m = refStr.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i);
+    if (!m) return [];
+    const c1 = letterToColIdx(m[1].toUpperCase());
+    const r1 = parseInt(m[2], 10) - 1;
+    const c2 = letterToColIdx(m[3].toUpperCase());
+    const r2 = parseInt(m[4], 10) - 1;
+    const ra = Math.min(r1, r2), rb = Math.max(r1, r2);
+    const ca = Math.min(c1, c2), cb = Math.max(c1, c2);
+    const nums = [];
+    for (let r = ra; r <= rb; r++) {
+      for (let c = ca; c <= cb; c++) {
+        const col = sObj.cols[c];
+        const row = sObj.rows[r];
+        if (!col || !row || !row.vals) continue;
+        const v = parseNum(row.vals[col.id], sObj, visited);
+        if (v !== null) nums.push(v);
+      }
+    }
+    return nums;
+  }
+  function evalFormula(raw, sObj = sheet, visited = new Set()) {
+    let expr = String(raw).trim().slice(1).trim();
+    if (!expr) return null;
+    try {
+      expr = expr.replace(/\b(SUM|AVG|AVERAGE|MIN|MAX|COUNT)\s*\(([^()]*)\)/gi, (_, fn, argStr) => {
+        const args = argStr.split(',').map(s => s.trim()).filter(Boolean);
+        let nums = [];
+        for (const a of args) {
+          if (a.includes(':')) {
+            nums = nums.concat(getRangeNums(a, sObj, visited));
+          } else {
+            const cm = a.match(/^([A-Z]+)(\d+)$/i);
+            if (cm) {
+              const ci = letterToColIdx(cm[1].toUpperCase());
+              const ri = parseInt(cm[2], 10) - 1;
+              const key = `${ri}:${ci}`;
+              if (!visited.has(key) && sObj.rows[ri] && sObj.cols[ci]) {
+                const nv = new Set(visited);
+                nv.add(key);
+                const val = parseNum(sObj.rows[ri].vals[sObj.cols[ci].id], sObj, nv);
+                if (val !== null) nums.push(val);
+              }
+            } else {
+              const n = Number(a);
+              if (!isNaN(n)) nums.push(n);
+            }
+          }
+        }
+        const f = fn.toUpperCase();
+        if (f === 'COUNT') return String(nums.length);
+        if (nums.length === 0) return '0';
+        if (f === 'SUM') return String(nums.reduce((a, b) => a + b, 0));
+        if (f === 'AVG' || f === 'AVERAGE') return String(nums.reduce((a, b) => a + b, 0) / nums.length);
+        if (f === 'MIN') return String(Math.min(...nums));
+        if (f === 'MAX') return String(Math.max(...nums));
+        return '0';
+      });
+      expr = expr.replace(/\b([A-Z]+)(\d+)\b/gi, (_, colStr, rowStr) => {
+        const ci = letterToColIdx(colStr.toUpperCase());
+        const ri = parseInt(rowStr, 10) - 1;
+        const key = `${ri}:${ci}`;
+        if (visited.has(key) || !sObj.rows[ri] || !sObj.cols[ci]) return '0';
+        const nv = new Set(visited);
+        nv.add(key);
+        const val = parseNum(sObj.rows[ri].vals[sObj.cols[ci].id], sObj, nv);
+        return val !== null ? String(val) : '0';
+      });
+      if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+      const res = Function('"use strict"; return (' + expr + ')')();
+      return (typeof res === 'number' && isFinite(res)) ? res : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function parseNum(val, sObj = sheet, visited = new Set()) {
     if (val === '' || val === null || val === undefined) return null;
-    const cleaned = String(val).replace(/,/g, '').trim();
+    const str = String(val).trim();
+    if (str.startsWith('=')) return evalFormula(str, sObj, visited);
+    const cleaned = str.replace(/,/g, '').trim();
     if (cleaned === '' || isNaN(Number(cleaned))) return null;
     return Number(cleaned);
   }
@@ -2048,14 +2214,16 @@
 
         const refreshCellView = () => {
           const rawVal = (sheet.rows[rIdx] && sheet.rows[rIdx].vals && sheet.rows[rIdx].vals[col.id]) || '';
-          if (col.type === 'number') {
-            const parsed = parseNum(rawVal);
+          const isFormula = String(rawVal).trim().startsWith('=');
+          td.classList.toggle('has-formula', isFormula);
+          if (col.type === 'number' || isFormula) {
+            const parsed = parseNum(rawVal, sheet, new Set([`${rIdx}:${cIdx}`]));
             if (parsed !== null) {
               view.textContent = parsed.toLocaleString('ko-KR', { maximumFractionDigits: 4 });
               view.classList.remove('placeholder');
             } else {
-              view.textContent = '0';
-              view.classList.add('placeholder');
+              view.textContent = isFormula ? '오류' : '0';
+              view.classList.toggle('placeholder', !isFormula);
             }
           } else {
             if (rawVal) {
@@ -2071,6 +2239,11 @@
 
         td.addEventListener('click', (e) => {
           if (moveMode) return;
+          if (fxTarget) {
+            e.stopPropagation();
+            insertRefIntoFx(cellRef(rIdx, cIdx));
+            return;
+          }
           if (dragState && dragState.didDrag) return;
           if (td.querySelector('input')) return;
           e.stopPropagation();
@@ -2091,12 +2264,19 @@
           inp.addEventListener('touchstart', (te) => te.stopPropagation(), { passive: true });
           inp.addEventListener('click', (ce) => ce.stopPropagation());
           if (col.type === 'number') {
-            inp.inputMode = 'decimal';
-            inp.placeholder = '0';
-            const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
-            inp.value = raw !== null ? String(raw) : '';
+            const rawStr = String((sheet.rows[rIdx].vals[col.id]) || '').trim();
+            if (rawStr.startsWith('=')) {
+              inp.inputMode = 'text';
+              inp.value = rawStr;
+            } else {
+              inp.inputMode = 'decimal';
+              inp.placeholder = '0';
+              const raw = parseNum(rawStr);
+              inp.value = raw !== null ? String(raw) : '';
+            }
             inp.addEventListener('input', () => {
-              sheet.rows[rIdx].vals[col.id] = inp.value.replace(/[^0-9.\-]/g, '');
+              const v = inp.value;
+              sheet.rows[rIdx].vals[col.id] = v.trim().startsWith('=') ? v : v.replace(/[^0-9.\-]/g, '');
               saveSheet();
               updateTotalBar();
               updateColHeaderWidth(col.id);
@@ -3593,6 +3773,86 @@
         renderTable();
       }
     }
+  });
+
+  // Formula Bar (fx)
+  const fxBar = document.getElementById('fxBar');
+  const fxInput = document.getElementById('fxInput');
+  const fxTargetLabel = document.getElementById('fxTargetLabel');
+  let fxTarget = null; // { r, c, colId }
+
+  function openFxBarFor(r, c) {
+    const col = sheet.cols[c];
+    if (!col || col.type === 'op') {
+      showToast('수식을 넣을 숫자·글자 칸을 선택해 주세요');
+      return;
+    }
+    fxTarget = { r, c, colId: col.id };
+    fxTargetLabel.textContent = cellRef(r, c);
+    const curVal = (sheet.rows[r] && sheet.rows[r].vals && sheet.rows[r].vals[col.id]) || '';
+    fxInput.value = String(curVal).trim().startsWith('=') ? curVal : '=';
+    fxBar.classList.add('open');
+    setTimeout(() => fxInput.focus(), 40);
+  }
+
+  function closeFxBar() {
+    fxTarget = null;
+    fxBar.classList.remove('open');
+  }
+
+  function insertRefIntoFx(refText) {
+    const val = fxInput.value || '=';
+    const pos = fxInput.selectionStart ?? val.length;
+    const next = val.slice(0, pos) + refText + val.slice(pos);
+    fxInput.value = next;
+    const newPos = pos + refText.length;
+    fxInput.focus();
+    try { fxInput.setSelectionRange(newPos, newPos); } catch {}
+  }
+
+  document.getElementById('fxBtn').addEventListener('click', () => {
+    if (fxBar.classList.contains('open')) {
+      closeFxBar();
+      return;
+    }
+    const s = normSel(selRange);
+    if (s) {
+      openFxBarFor(s.r1, s.c1);
+    } else {
+      const firstNumC = sheet.cols.findIndex(c => c.type === 'number');
+      openFxBarFor(0, firstNumC >= 0 ? firstNumC : 0);
+    }
+  });
+
+  fxBar.querySelectorAll('.fx-chip[data-fn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fn = btn.dataset.fn;
+      fxInput.value = `=${fn}()`;
+      fxInput.focus();
+      const p = fxInput.value.length - 1;
+      try { fxInput.setSelectionRange(p, p); } catch {}
+    });
+  });
+  fxBar.querySelectorAll('.fx-chip[data-op]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      insertRefIntoFx(btn.dataset.op);
+    });
+  });
+
+  document.getElementById('fxCancelBtn').addEventListener('click', closeFxBar);
+  document.getElementById('fxApplyBtn').addEventListener('click', () => {
+    if (!fxTarget) return;
+    pushUndo();
+    const { r, colId } = fxTarget;
+    if (!sheet.rows[r].vals) sheet.rows[r].vals = {};
+    sheet.rows[r].vals[colId] = fxInput.value.trim();
+    saveSheet();
+    closeFxBar();
+    renderTable();
+    showToast('수식을 적용했어요');
+  });
+  fxInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('fxApplyBtn').click();
   });
 
   // Smooth GPU pinch-to-zoom & Pull-to-refresh
