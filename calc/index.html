@@ -928,6 +928,47 @@
     document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(15 * z / 100)) + 'px');
   }
 
+  const measureCanvas = document.createElement('canvas');
+  const measureCtx = measureCanvas.getContext('2d');
+
+  function calcAutoColWidth(col) {
+    const z = meta.zoom || 100;
+    const fs = Math.max(10, Math.round(15 * z / 100));
+    const pad = Math.round(24 * z / 100);
+    const minW = Math.round(68 * z / 100);
+    const maxW = Math.round(300 * z / 100);
+
+    measureCtx.font = `600 ${Math.max(10, Math.round(12 * z / 100))}px Pretendard, sans-serif`;
+    let maxTextW = measureCtx.measureText((col.name || '') + ' ✎').width;
+
+    measureCtx.font = col.type === 'number'
+      ? `700 ${fs}px "JetBrains Mono", Pretendard, monospace`
+      : `400 ${fs}px Pretendard, sans-serif`;
+
+    for (const r of sheet.rows) {
+      let txt = r.vals[col.id] || '';
+      if (col.type === 'number') {
+        const p = parseNum(txt);
+        txt = p !== null ? p.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : txt;
+      }
+      if (txt) {
+        const w = measureCtx.measureText(txt).width;
+        if (w > maxTextW) maxTextW = w;
+      }
+    }
+    return Math.min(maxW, Math.max(minW, Math.ceil(maxTextW + pad)));
+  }
+
+  function updateColHeaderWidth(colId) {
+    const col = sheet.cols.find(c => c.id === colId);
+    if (!col) return;
+    const th = notebookTable.querySelector(`thead th[data-col-id="${colId}"]`);
+    if (!th) return;
+    const w = calcAutoColWidth(col);
+    th.style.width = w + 'px';
+    th.style.minWidth = w + 'px';
+  }
+
   function renderTable() {
     applyZoomVars();
     const sMeta = getActiveMeta();
@@ -955,7 +996,8 @@
         hRow.appendChild(opHdr);
       }
       const th = document.createElement('th');
-      const w = Math.round((col.width || 140) * z / 100);
+      th.dataset.colId = col.id;
+      const w = calcAutoColWidth(col);
       th.style.width = w + 'px';
       th.style.minWidth = w + 'px';
       if (col.type === 'number') th.style.textAlign = 'right';
@@ -1018,10 +1060,12 @@
             sheet.rows[rIdx].vals[col.id] = inp.value.replace(/[^0-9.\-]/g, '');
             saveSheet();
             updateTotalBar();
+            updateColHeaderWidth(col.id);
           });
           inp.addEventListener('blur', () => {
             const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
             inp.value = raw !== null ? raw.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
+            updateColHeaderWidth(col.id);
           });
         } else {
           inp.placeholder = rIdx === 0 && cIdx === 0 ? '예: 월세' : '';
@@ -1029,6 +1073,7 @@
           inp.addEventListener('input', () => {
             sheet.rows[rIdx].vals[col.id] = inp.value;
             saveSheet();
+            updateColHeaderWidth(col.id);
           });
         }
 
