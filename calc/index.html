@@ -2113,7 +2113,12 @@
         const w = calcAutoColWidth(col) + 14;
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
-        lbl.textContent = col.name || '';
+        if (col.name) {
+          lbl.textContent = col.name;
+        } else {
+          lbl.textContent = colIdxToLetter(cIdx);
+          lbl.style.opacity = '0.45';
+        }
       }
 
       const delColBtn = document.createElement('button');
@@ -2227,6 +2232,14 @@
           e.stopPropagation();
           thDidMoveCol = false;
           thMoved = false;
+          return;
+        }
+        e.stopPropagation();
+        const s = normSel(selRange);
+        const isSameSingleCol = s && s.mode === 'col' && s.c1 === cIdx && s.c2 === cIdx;
+        if (!isSameSingleCol) {
+          selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: cIdx, c2: cIdx, mode: 'col' };
+          applySelectionUI();
           return;
         }
         openColModal(cIdx);
