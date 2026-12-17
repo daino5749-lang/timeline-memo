@@ -236,6 +236,10 @@
     user-select: none !important;
     -webkit-touch-callout: none !important;
   }
+  .notebook-table.move-mode .cell-input,
+  .notebook-table.move-mode .op-btn {
+    pointer-events: none !important;
+  }
   .notebook-table.move-mode thead th[data-c],
   .notebook-table.move-mode tbody td.gutter-cell {
     cursor: grab;
@@ -1637,6 +1641,7 @@
       gHdr.classList.toggle('move-on', moveMode);
       notebookTable.classList.toggle('move-mode', moveMode);
       if (moveMode) {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         clearSelection();
         showToast('이동 모드 켜짐 · 열이나 행을 끌어 옮기세요');
       } else {
@@ -1801,12 +1806,13 @@
       gCell.textContent = String(rIdx + 1);
       gCell.addEventListener('touchstart', (e) => {
         if (!moveMode) return;
+        if (e.cancelable) e.preventDefault();
         const t = e.touches[0];
         if (!t) return;
         dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
         tr.classList.add('row-dragging');
         showColGhost(`${rIdx + 1}행`, t.clientX, t.clientY);
-      }, { passive: true });
+      }, { passive: false });
       gCell.addEventListener('pointerdown', (e) => {
         if (moveMode) {
           if (e.pointerType === 'touch') return;
