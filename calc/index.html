@@ -226,6 +226,38 @@
     user-select: none;
   }
   .notebook-table thead th.gutter-hdr:hover { color: var(--theme); }
+  .notebook-table thead th.gutter-hdr.move-on {
+    background: var(--theme);
+    color: #fff;
+  }
+  .notebook-table.move-mode,
+  .notebook-table.move-mode * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  .notebook-table.move-mode thead th[data-c],
+  .notebook-table.move-mode tbody td.gutter-cell {
+    cursor: grab;
+    background: var(--theme-soft);
+    touch-action: none;
+  }
+  .notebook-table tbody td.gutter-cell {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  .notebook-table tbody tr.row-dragging td {
+    background: var(--theme-soft) !important;
+    opacity: 0.75;
+  }
+  .notebook-table tbody tr.row-drop-top td {
+    box-shadow: inset 0 3px 0 0 var(--theme) !important;
+  }
+  .notebook-table tbody tr.row-drop-bottom td {
+    box-shadow: inset 0 -3px 0 0 var(--theme) !important;
+  }
   .notebook-table thead th.col-selected {
     background: var(--theme-soft);
     color: var(--theme);
@@ -1596,15 +1628,19 @@
     const hRow = document.createElement('tr');
 
     const gHdr = document.createElement('th');
-    gHdr.className = 'gutter-hdr';
-    gHdr.textContent = '#';
-    gHdr.title = '전체 선택/해제';
+    gHdr.className = 'gutter-hdr' + (moveMode ? ' move-on' : '');
+    gHdr.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>';
+    gHdr.title = '순서 이동 모드 켜기/끄기';
+    notebookTable.classList.toggle('move-mode', moveMode);
     gHdr.addEventListener('click', () => {
-      if (selRange && selRange.r1 === 0 && selRange.r2 === sheet.rows.length - 1 && selRange.c1 === 0 && selRange.c2 === sheet.cols.length - 1) {
+      moveMode = !moveMode;
+      gHdr.classList.toggle('move-on', moveMode);
+      notebookTable.classList.toggle('move-mode', moveMode);
+      if (moveMode) {
         clearSelection();
+        showToast('이동 모드 켜짐 · 열이나 행을 끌어 옮기세요');
       } else {
-        selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: 0, c2: Math.max(0, sheet.cols.length - 1), mode: 'cell' };
-        applySelectionUI();
+        showToast('이동 모드를 껐어요');
       }
     });
     hRow.appendChild(gHdr);
@@ -1687,10 +1723,19 @@
         if (e.target.closest('.del-col-btn')) return;
         const t = e.touches[0];
         if (!t) return;
+        if (moveMode) {
+          thDidMoveCol = true;
+          ignoreColClickUntil = Date.now() + 600;
+          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx, insertAfter: false };
+          th.classList.add('col-dragging');
+          showColGhost(col.name, t.clientX, t.clientY);
+          return;
+        }
         startHold(t.clientX, t.clientY);
       }, { passive: true });
 
       th.addEventListener('touchmove', (e) => {
+        if (moveMode) return;
         const t = e.touches[0];
         if (!t) return;
         checkHoldCancel(t.clientX, t.clientY);
@@ -1703,6 +1748,14 @@
       th.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'touch') return;
         if (e.target.closest('.del-col-btn')) return;
+        if (moveMode) {
+          thDidMoveCol = true;
+          ignoreColClickUntil = Date.now() + 600;
+          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx, insertAfter: false };
+          th.classList.add('col-dragging');
+          showColGhost(col.name, e.clientX, e.clientY);
+          return;
+        }
         startHold(e.clientX, e.clientY);
       });
 
@@ -1718,7 +1771,7 @@
 
       th.addEventListener('click', (e) => {
         if (e.target.closest('.del-col-btn')) return;
-        if (Date.now() < ignoreColClickUntil || thDidMoveCol || thMoved) {
+        if (moveMode || Date.now() < ignoreColClickUntil || thDidMoveCol || thMoved) {
           e.preventDefault();
           e.stopPropagation();
           thDidMoveCol = false;
@@ -1746,7 +1799,23 @@
       gCell.className = 'gutter-cell';
       gCell.dataset.r = rIdx;
       gCell.textContent = String(rIdx + 1);
+      gCell.addEventListener('touchstart', (e) => {
+        if (!moveMode) return;
+        const t = e.touches[0];
+        if (!t) return;
+        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
+        tr.classList.add('row-dragging');
+        showColGhost(`${rIdx + 1}행`, t.clientX, t.clientY);
+      }, { passive: true });
       gCell.addEventListener('pointerdown', (e) => {
+        if (moveMode) {
+          if (e.pointerType === 'touch') return;
+          e.preventDefault();
+          dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
+          tr.classList.add('row-dragging');
+          showColGhost(`${rIdx + 1}행`, e.clientX, e.clientY);
+          return;
+        }
         e.preventDefault();
         dragState = { mode: 'row', startR: rIdx };
         selRange = { r1: rIdx, r2: rIdx, c1: 0, c2: Math.max(0, sheet.cols.length - 1), mode: 'row' };
@@ -1880,6 +1949,7 @@
     applySelectionUI();
   }
 
+  let moveMode = false;
   let ignoreColClickUntil = 0;
   const colGhostEl = document.createElement('div');
   colGhostEl.className = 'col-move-ghost';
@@ -1934,16 +2004,59 @@
     }
   }
 
+  function updateRowMoveTarget(clientX, clientY) {
+    colGhostEl.style.left = clientX + 'px';
+    colGhostEl.style.top = clientY + 'px';
+    notebookTable.querySelectorAll('tbody tr.row-drop-top, tbody tr.row-drop-bottom').forEach(node => {
+      node.classList.remove('row-drop-top', 'row-drop-bottom');
+    });
+    const elAt = document.elementFromPoint(clientX, clientY);
+    const targetTr = elAt ? elAt.closest('tbody tr') : null;
+    if (targetTr) {
+      const targetCell = targetTr.querySelector('td[data-r]');
+      if (!targetCell) return;
+      const targetR = Number(targetCell.dataset.r);
+      const rect = targetTr.getBoundingClientRect();
+      const isBottom = clientY > rect.top + rect.height / 2;
+      dragState.toR = targetR;
+      dragState.insertAfter = isBottom;
+      targetTr.classList.add(isBottom ? 'row-drop-bottom' : 'row-drop-top');
+    }
+  }
+
+  function finishRowMove() {
+    hideColGhost();
+    notebookTable.querySelectorAll('tbody tr.row-dragging, tbody tr.row-drop-top, tbody tr.row-drop-bottom').forEach(node => {
+      node.classList.remove('row-dragging', 'row-drop-top', 'row-drop-bottom');
+    });
+    if (!dragState || dragState.mode !== 'row-move') return;
+    const fromR = dragState.fromR;
+    let destR = dragState.toR + (dragState.insertAfter ? 1 : 0);
+    if (fromR < destR) destR--;
+    dragState = null;
+    if (destR >= 0 && destR < sheet.rows.length && destR !== fromR) {
+      const [moved] = sheet.rows.splice(fromR, 1);
+      sheet.rows.splice(destR, 0, moved);
+      saveSheet();
+      renderTable();
+      showToast('행 순서를 바꿨어요');
+    }
+  }
+
   document.addEventListener('touchmove', (e) => {
-    if (!dragState || dragState.mode !== 'col-move') return;
+    if (!dragState || (dragState.mode !== 'col-move' && dragState.mode !== 'row-move')) return;
     if (e.cancelable) e.preventDefault();
     const t = e.touches[0];
-    if (t) updateColMoveTarget(t.clientX, t.clientY);
+    if (!t) return;
+    if (dragState.mode === 'col-move') updateColMoveTarget(t.clientX, t.clientY);
+    else updateRowMoveTarget(t.clientX, t.clientY);
   }, { passive: false });
 
   document.addEventListener('touchend', () => {
     if (dragState && dragState.mode === 'col-move') {
       finishColMove();
+    } else if (dragState && dragState.mode === 'row-move') {
+      finishRowMove();
     }
   }, { passive: true });
 
@@ -2003,6 +2116,12 @@
       updateColMoveTarget(e.clientX, e.clientY);
       return;
     }
+    if (dragState.mode === 'row-move') {
+      if (e.pointerType === 'touch') return;
+      if (e.cancelable) e.preventDefault();
+      updateRowMoveTarget(e.clientX, e.clientY);
+      return;
+    }
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (!el) return;
     if (dragState.mode === 'row') {
@@ -2042,6 +2161,10 @@
       if (e.pointerType !== 'touch') finishColMove();
       return;
     }
+    if (dragState && dragState.mode === 'row-move') {
+      if (e.pointerType !== 'touch') finishRowMove();
+      return;
+    }
     if (dragState && dragState.didDrag) {
       setTimeout(() => { dragState = null; }, 50);
     } else {
@@ -2055,6 +2178,11 @@
     if (dragState && dragState.mode === 'col-move') {
       if (e.pointerType === 'touch') return;
       finishColMove();
+      return;
+    }
+    if (dragState && dragState.mode === 'row-move') {
+      if (e.pointerType === 'touch') return;
+      finishRowMove();
       return;
     }
     dragState = null;
