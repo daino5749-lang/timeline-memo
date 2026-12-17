@@ -1,4 +1,4 @@
-const CACHE_NAME = 'money-calc-v28';
+const CACHE_NAME = 'money-calc-v29';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -27,26 +27,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) {
-        setTimeout(() => {
-          fetch(req, { cache: 'no-cache' })
-            .then((res) => {
-              if (res && res.ok) {
-                caches.open(CACHE_NAME).then((c) => c.put(req, res.clone()));
-              }
-            })
-            .catch(() => {});
-        }, 1200);
-        return cached;
-      }
-      return fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy));
         }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(req))
   );
 });
