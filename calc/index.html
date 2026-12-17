@@ -583,12 +583,18 @@
     border-color: var(--theme);
   }
 
-  .theme-dots { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .theme-group-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 8px 0 6px;
+  }
+  .theme-dots { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 6px; }
   .theme-dot {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.8);
+    border: 2px solid rgba(255,255,255,0.85);
     box-shadow: 0 0 0 1px var(--line);
     cursor: pointer;
   }
@@ -722,15 +728,16 @@
 
   <div class="modal-card" id="themeModal" style="display:none;">
     <h3 class="modal-title">테마 색상 선택</h3>
-    <div class="theme-dots" id="themeDots"></div>
+    <div id="themeGroupsWrap" style="max-height:220px; overflow-y:auto; margin-bottom:10px;"></div>
     <div class="hex-row">
       <input type="color" class="native-color" id="nativeColor" value="#e06c88">
       <input type="text" class="modal-input" id="hexInput" value="#E06C88" maxlength="7" placeholder="#RRGGBB" style="margin:0; flex:1; font-family:'JetBrains Mono', monospace;">
-      <button class="m-btn primary" id="addHexBtn">등록</button>
+      <button class="m-btn" id="addHexBtn">목록 추가</button>
     </div>
-    <p style="margin:0 0 12px; font-size:12px; color:var(--text-muted);">등록한 색상은 길게 누르면 지울 수 있어요.</p>
+    <p style="margin:0 0 12px; font-size:12px; color:var(--text-muted);">내가 추가한 색상은 길게 누르면 지울 수 있어요.</p>
     <div class="modal-row">
-      <button class="m-btn" id="themeCloseBtn">닫기</button>
+      <button class="m-btn" id="themeCancelBtn">취소</button>
+      <button class="m-btn primary" id="themeApplyBtn">적용</button>
     </div>
   </div>
 
@@ -766,9 +773,12 @@
   const META_KEY = 'memocalc_custom_meta_v1';
   const SHEET_PREFIX = 'memocalc_custom_sheet_v1_';
 
-  const PRESET_THEMES = [
-    '#E06C88', '#0F7B96', '#4A7C59', '#6B5B95', '#D97757', '#3B6FD8', '#52525B'
+  const PRESET_GROUPS = [
+    { label: '핑크 · 로즈', colors: ['#E06C88', '#F29CB0', '#D45478', '#E88B94'] },
+    { label: '블루 · 민트', colors: ['#0F7B96', '#3B6FD8', '#4A90A4', '#4A7C59'] },
+    { label: '코랄 · 퍼플 · 모노', colors: ['#D97757', '#C98A4B', '#6B5B95', '#52525B'] }
   ];
+  const ALL_PRESETS = PRESET_GROUPS.flatMap(g => g.colors);
 
   let meta = {
     sheets: [{ id: 's1', name: '생활비 계산', color: '#E06C88' }],
@@ -826,9 +836,11 @@
   const colTypeNum = document.getElementById('colTypeNum');
   const colDeleteBtn = document.getElementById('colDeleteBtn');
   const themeModal = document.getElementById('themeModal');
-  const themeDots = document.getElementById('themeDots');
+  const themeGroupsWrap = document.getElementById('themeGroupsWrap');
   const nativeColor = document.getElementById('nativeColor');
   const hexInput = document.getElementById('hexInput');
+  let pendingThemeColor = '#E06C88';
+  let originalThemeColor = '#E06C88';
   const confirmModal = document.getElementById('confirmModal');
   const backupBtn = document.getElementById('backupBtn');
   const backupModal = document.getElementById('backupModal');
@@ -1277,34 +1289,47 @@
   }
 
   function renderThemeDots() {
-    const sMeta = getActiveMeta();
-    const cur = (sMeta.color || '#E06C88').toUpperCase();
-    themeDots.innerHTML = '';
-    const all = [...PRESET_THEMES, ...(meta.customColors || [])];
-    all.forEach((hex, i) => {
-      const dot = document.createElement('button');
-      dot.className = 'theme-dot' + (hex.toUpperCase() === cur ? ' active' : '');
-      dot.style.background = hex;
-      dot.addEventListener('click', () => {
-        sMeta.color = hex;
-        saveMeta();
-        applyThemeColor(hex);
-        renderThemeDots();
-      });
-      if (i >= PRESET_THEMES.length) {
-        let timer = null;
-        dot.addEventListener('pointerdown', () => {
-          timer = setTimeout(() => {
-            meta.customColors = (meta.customColors || []).filter(c => c !== hex);
-            saveMeta();
-            renderThemeDots();
-            showToast('등록한 색상을 지웠어요');
-          }, 600);
+    const cur = pendingThemeColor.toUpperCase();
+    themeGroupsWrap.innerHTML = '';
+    const groups = [...PRESET_GROUPS];
+    if (meta.customColors && meta.customColors.length > 0) {
+      groups.push({ label: '내가 추가한 색상', colors: meta.customColors, custom: true });
+    }
+    groups.forEach(g => {
+      const lbl = document.createElement('div');
+      lbl.className = 'theme-group-lbl';
+      lbl.textContent = g.label;
+      themeGroupsWrap.appendChild(lbl);
+
+      const row = document.createElement('div');
+      row.className = 'theme-dots';
+      g.colors.forEach(hex => {
+        const dot = document.createElement('button');
+        dot.className = 'theme-dot' + (hex.toUpperCase() === cur ? ' active' : '');
+        dot.style.background = hex;
+        dot.addEventListener('click', () => {
+          pendingThemeColor = hex.toUpperCase();
+          nativeColor.value = pendingThemeColor;
+          hexInput.value = pendingThemeColor;
+          applyThemeColor(pendingThemeColor);
+          renderThemeDots();
         });
-        dot.addEventListener('pointerup', () => clearTimeout(timer));
-        dot.addEventListener('pointerleave', () => clearTimeout(timer));
-      }
-      themeDots.appendChild(dot);
+        if (g.custom) {
+          let timer = null;
+          dot.addEventListener('pointerdown', () => {
+            timer = setTimeout(() => {
+              meta.customColors = (meta.customColors || []).filter(c => c !== hex);
+              saveMeta();
+              renderThemeDots();
+              showToast('등록한 색상을 지웠어요');
+            }, 600);
+          });
+          dot.addEventListener('pointerup', () => clearTimeout(timer));
+          dot.addEventListener('pointerleave', () => clearTimeout(timer));
+        }
+        row.appendChild(dot);
+      });
+      themeGroupsWrap.appendChild(row);
     });
   }
 
@@ -1403,51 +1428,77 @@
   });
 
   openThemeBtn.addEventListener('click', () => {
-    const cur = getActiveMeta().color || '#E06C88';
+    const cur = (getActiveMeta().color || '#E06C88').toUpperCase();
+    originalThemeColor = cur;
+    pendingThemeColor = cur;
     nativeColor.value = cur;
-    hexInput.value = cur.toUpperCase();
+    hexInput.value = cur;
     renderThemeDots();
     renameModal.style.display = 'none';
     colModal.style.display = 'none';
     confirmModal.style.display = 'none';
+    backupModal.style.display = 'none';
     themeModal.style.display = 'block';
     modalBackdrop.classList.add('open');
   });
 
-  nativeColor.addEventListener('input', () => {
-    hexInput.value = nativeColor.value.toUpperCase();
-  });
-
-  hexInput.addEventListener('input', () => {
-    const v = hexInput.value.trim();
-    if (/^#[0-9a-f]{6}$/i.test(v)) nativeColor.value = v;
-  });
-
-  document.getElementById('addHexBtn').addEventListener('click', () => {
-    let hex = hexInput.value.trim();
+  function normalizeHex(raw) {
+    let hex = raw.trim();
     if (!hex.startsWith('#')) hex = '#' + hex;
     if (/^#[0-9a-f]{3}$/i.test(hex)) {
       hex = '#' + hex[1]+hex[1] + hex[2]+hex[2] + hex[3]+hex[3];
     }
-    if (!/^#[0-9a-f]{6}$/i.test(hex)) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+    return hex.toUpperCase();
+  }
+
+  nativeColor.addEventListener('input', () => {
+    pendingThemeColor = nativeColor.value.toUpperCase();
+    hexInput.value = pendingThemeColor;
+    applyThemeColor(pendingThemeColor);
+  });
+
+  hexInput.addEventListener('input', () => {
+    const hex = normalizeHex(hexInput.value);
+    if (hex) {
+      pendingThemeColor = hex;
+      nativeColor.value = hex;
+      applyThemeColor(hex);
+    }
+  });
+
+  document.getElementById('addHexBtn').addEventListener('click', () => {
+    const hex = normalizeHex(hexInput.value);
+    if (!hex) {
       showToast('예: #0F7B96 형식으로 입력해 주세요');
       return;
     }
-    hex = hex.toUpperCase();
+    pendingThemeColor = hex;
     hexInput.value = hex;
     nativeColor.value = hex;
     if (!Array.isArray(meta.customColors)) meta.customColors = [];
-    if (!PRESET_THEMES.includes(hex) && !meta.customColors.includes(hex)) {
+    if (!ALL_PRESETS.includes(hex) && !meta.customColors.includes(hex)) {
       meta.customColors.push(hex);
+      saveMeta();
     }
+    applyThemeColor(hex);
+    renderThemeDots();
+    showToast(hex + ' 목록에 추가했어요');
+  });
+
+  document.getElementById('themeCancelBtn').addEventListener('click', () => {
+    applyThemeColor(originalThemeColor);
+    closeAllModals();
+  });
+
+  document.getElementById('themeApplyBtn').addEventListener('click', () => {
+    const hex = normalizeHex(hexInput.value) || pendingThemeColor;
     getActiveMeta().color = hex;
     saveMeta();
     applyThemeColor(hex);
-    renderThemeDots();
-    showToast(hex + ' 색상을 적용했어요');
+    closeAllModals();
+    showToast('테마 색상을 적용했어요');
   });
-
-  document.getElementById('themeCloseBtn').addEventListener('click', closeAllModals);
   document.getElementById('confirmCancelBtn').addEventListener('click', closeAllModals);
   document.getElementById('confirmOkBtn').addEventListener('click', () => {
     if (confirmCallback) confirmCallback();
