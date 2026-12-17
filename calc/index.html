@@ -1417,10 +1417,13 @@
     const fontName = meta.font || 'Pretendard';
 
     measureSpan.style.fontFamily = `'${fontName}', Pretendard, -apple-system, sans-serif`;
-    measureSpan.style.fontSize = Math.max(10, Math.round(12 * z / 100)) + 'px';
-    measureSpan.style.fontWeight = '600';
-    measureSpan.textContent = (col.name || '') + ' ✎';
-    let maxTextW = measureSpan.getBoundingClientRect().width;
+    let maxTextW = 0;
+    if (col.name) {
+      measureSpan.style.fontSize = Math.max(10, Math.round(12 * z / 100)) + 'px';
+      measureSpan.style.fontWeight = '600';
+      measureSpan.textContent = col.name;
+      maxTextW = measureSpan.getBoundingClientRect().width;
+    }
 
     measureSpan.style.fontFamily = col.type === 'number'
       ? `'JetBrains Mono', '${fontName}', monospace`
@@ -1671,7 +1674,7 @@
         const w = calcAutoColWidth(col) + 14;
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
-        lbl.textContent = col.name + ' ✎';
+        lbl.textContent = col.name || '';
       }
 
       const delColBtn = document.createElement('button');
@@ -2509,8 +2512,7 @@
   document.getElementById('colCancelBtn').addEventListener('click', closeAllModals);
 
   document.getElementById('colSaveBtn').addEventListener('click', () => {
-    const defaultName = editingColType === 'op' ? '±' : (editingColType === 'number' ? '금액' : '메모');
-    const name = editingColType === 'op' ? '±' : (colNameInput.value.trim() || defaultName);
+    const name = editingColType === 'op' ? '±' : colNameInput.value.trim();
     if (editingColIdx === null) {
       const cid = (editingColType === 'op' ? 'op_' : 'c') + Date.now();
       sheet.cols.push({
