@@ -774,11 +774,12 @@
 
   <div class="modal-card" id="colModal" style="display:none;">
     <h3 class="modal-title" id="colModalTitle">열 설정</h3>
-    <input type="text" class="modal-input" id="colNameInput" placeholder="열 이름 (예: 항목, 금액, 비고)">
     <div class="seg-row">
-      <button class="seg-btn" id="colTypeText">글자 열</button>
-      <button class="seg-btn" id="colTypeNum">숫자(계산) 열</button>
+      <button class="seg-btn" id="colTypeText">글자</button>
+      <button class="seg-btn" id="colTypeNum">숫자</button>
+      <button class="seg-btn" id="colTypeOp">부호 (±)</button>
     </div>
+    <input type="text" class="modal-input" id="colNameInput" placeholder="열 이름 (예: 항목, 금액, 비고)">
     <div class="modal-row" style="justify-content:space-between;">
       <button class="m-btn danger" id="colDeleteBtn">열 삭제</button>
       <div style="display:flex; gap:8px;">
@@ -881,20 +882,21 @@
     return {
       cols: [
         { id: 'c1', name: 'memo', type: 'text', width: 150 },
+        { id: 'op1', name: '±', type: 'op', width: 44 },
         { id: 'c2', name: 'number', type: 'number', width: 140 }
       ],
       rows: [
-        { op: '+', vals: { c1: '', c2: '' } },
-        { op: '+', vals: { c1: '', c2: '' } },
-        { op: '+', vals: { c1: '', c2: '' } },
-        { op: '+', vals: { c1: '', c2: '' } },
-        { op: '+', vals: { c1: '', c2: '' } }
+        { vals: { c1: '', op1: '+', c2: '' } },
+        { vals: { c1: '', op1: '+', c2: '' } },
+        { vals: { c1: '', op1: '+', c2: '' } },
+        { vals: { c1: '', op1: '+', c2: '' } },
+        { vals: { c1: '', op1: '+', c2: '' } }
       ]
     };
   }
 
   let sheet = defaultSheet();
-  let activeOpRowIdx = null;
+  let activeOpTarget = null; // { rIdx, colId }
   let editingColIdx = null;
   let editingColType = 'text';
   let confirmCallback = null;
@@ -923,6 +925,7 @@
   const colNameInput = document.getElementById('colNameInput');
   const colTypeText = document.getElementById('colTypeText');
   const colTypeNum = document.getElementById('colTypeNum');
+  const colTypeOp = document.getElementById('colTypeOp');
   const colDeleteBtn = document.getElementById('colDeleteBtn');
   const themeModal = document.getElementById('themeModal');
   const themeGroupsWrap = document.getElementById('themeGroupsWrap');
@@ -984,13 +987,32 @@
     try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {}
   }
 
+  function migrateSheet(sObj) {
+    if (!sObj || !Array.isArray(sObj.cols) || !Array.isArray(sObj.rows)) return defaultSheet();
+    // Migrate legacy row.op into an explicit op column if no op column exists and rows have .op
+    const hasOpCol = sObj.cols.some(c => c.type === 'op');
+    const hasLegacyOp = sObj.rows.some(r => r && r.op !== undefined);
+    if (!hasOpCol && hasLegacyOp) {
+      const firstNumIdx = sObj.cols.findIndex(c => c.type === 'number');
+      const opCol = { id: 'op_' + Date.now(), name: '±', type: 'op', width: 44 };
+      if (firstNumIdx >= 0) sObj.cols.splice(firstNumIdx, 0, opCol);
+      else sObj.cols.push(opCol);
+      sObj.rows.forEach(r => {
+        if (!r.vals) r.vals = {};
+        r.vals[opCol.id] = r.op || '+';
+        delete r.op;
+      });
+    }
+    return sObj;
+  }
+
   function loadSheet(id) {
     try {
       const raw = localStorage.getItem(SHEET_PREFIX + id);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.cols) && Array.isArray(parsed.rows)) {
-          sheet = parsed;
+          sheet = migrateSheet(parsed);
           return;
         }
       }
@@ -1023,23 +1045,32 @@
     return meta.showWon ? '₩ ' + str : str;
   }
 
-  function computeColTotal(sObj, colId, useOp) {
+  function findLinkedOpColId(sObj, numColIdx) {
+    for (let i = numColIdx - 1; i >= 0; i--) {
+      if (sObj.cols[i].type === 'op') return sObj.cols[i].id;
+      if (sObj.cols[i].type === 'number') break;
+    }
+    return null;
+  }
+
+  function computeColTotal(sObj, colId, opColId) {
     let acc = 0;
     let started = false;
     for (const r of sObj.rows) {
-      const n = parseNum(r.vals[colId]);
+      const n = parseNum(r.vals && r.vals[colId]);
       if (n === null) continue;
-      if (!useOp) {
+      if (!opColId) {
         acc += n;
       } else {
+        const op = (r.vals && r.vals[opColId]) || '+';
         if (!started) {
-          acc = r.op === '-' ? -n : n;
+          acc = op === '-' ? -n : n;
           started = true;
         } else {
-          if (r.op === '+') acc += n;
-          else if (r.op === '-') acc -= n;
-          else if (r.op === '*') acc *= n;
-          else if (r.op === '/') acc = n === 0 ? acc : acc / n;
+          if (op === '+') acc += n;
+          else if (op === '-') acc -= n;
+          else if (op === '*') acc *= n;
+          else if (op === '/') acc = n === 0 ? acc : acc / n;
         }
       }
     }
@@ -1051,7 +1082,9 @@
   }
 
   function updateTotalBar() {
-    const numCols = sheet.cols.filter(c => c.type === 'number');
+    const numCols = sheet.cols
+      .map((c, idx) => ({ col: c, idx }))
+      .filter(item => item.col.type === 'number');
     totalSums.innerHTML = '';
     if (numCols.length === 0) {
       const item = document.createElement('div');
@@ -1059,8 +1092,9 @@
       item.innerHTML = `<span class="sum-val">0</span>`;
       totalSums.appendChild(item);
     } else {
-      numCols.forEach((col, i) => {
-        const val = computeColTotal(sheet, col.id, i === 0);
+      numCols.forEach(({ col, idx }) => {
+        const opColId = findLinkedOpColId(sheet, idx);
+        const val = computeColTotal(sheet, col.id, opColId);
         const item = document.createElement('div');
         item.className = 'sum-item';
         if (numCols.length > 1) {
@@ -1153,7 +1187,6 @@
     applyThemeColor(sMeta.color || '#E06C88');
 
     const z = meta.zoom || 100;
-    const firstNumIdx = sheet.cols.findIndex(c => c.type === 'number');
 
     notebookTable.innerHTML = '';
 
@@ -1162,15 +1195,10 @@
     const cgGutter = document.createElement('col');
     cgGutter.style.width = '32px';
     colgroup.appendChild(cgGutter);
-    sheet.cols.forEach((col, cIdx) => {
-      if (cIdx === firstNumIdx) {
-        const cgOp = document.createElement('col');
-        cgOp.style.width = '44px';
-        colgroup.appendChild(cgOp);
-      }
+    sheet.cols.forEach(col => {
       const cg = document.createElement('col');
       cg.dataset.colId = col.id;
-      cg.style.width = calcAutoColWidth(col) + 'px';
+      cg.style.width = (col.type === 'op' ? Math.round(44 * z / 100) : calcAutoColWidth(col)) + 'px';
       colgroup.appendChild(cg);
     });
     const cgDel = document.createElement('col');
@@ -1187,21 +1215,22 @@
     hRow.appendChild(gHdr);
 
     sheet.cols.forEach((col, cIdx) => {
-      if (cIdx === firstNumIdx) {
-        const opHdr = document.createElement('th');
-        opHdr.className = 'op-hdr';
-        opHdr.textContent = '±';
-        hRow.appendChild(opHdr);
-      }
       const th = document.createElement('th');
       th.dataset.colId = col.id;
-      const w = calcAutoColWidth(col);
-      th.style.width = w + 'px';
-      th.style.minWidth = w + 'px';
-      if (col.type === 'number') th.style.textAlign = 'right';
-      else th.style.textAlign = 'left';
-      th.textContent = col.name + ' ✎';
-      th.title = '눌러서 열 이름/종류 수정';
+      if (col.type === 'op') {
+        const w = Math.round(44 * z / 100);
+        th.style.width = w + 'px';
+        th.style.minWidth = w + 'px';
+        th.style.textAlign = 'center';
+        th.textContent = col.name || '±';
+      } else {
+        const w = calcAutoColWidth(col);
+        th.style.width = w + 'px';
+        th.style.minWidth = w + 'px';
+        th.style.textAlign = col.type === 'number' ? 'right' : 'left';
+        th.textContent = col.name + ' ✎';
+      }
+      th.title = '눌러서 열 설정';
       th.addEventListener('click', () => openColModal(cIdx));
       hRow.appendChild(th);
     });
@@ -1223,21 +1252,23 @@
       tr.appendChild(gCell);
 
       sheet.cols.forEach((col, cIdx) => {
-        if (cIdx === firstNumIdx) {
+        if (col.type === 'op') {
           const opTd = document.createElement('td');
           opTd.className = 'op-cell';
+          const opVal = (row.vals && row.vals[col.id]) || '+';
           const opBtn = document.createElement('button');
           opBtn.className = 'op-btn';
-          opBtn.textContent = opSymbol(row.op);
+          opBtn.textContent = opSymbol(opVal);
           opBtn.addEventListener('click', () => {
-            activeOpRowIdx = rIdx;
+            activeOpTarget = { rIdx, colId: col.id };
             opOverlay.querySelectorAll('.op-choice').forEach(btn => {
-              btn.classList.toggle('active', btn.dataset.op === row.op);
+              btn.classList.toggle('active', btn.dataset.op === opVal);
             });
             opOverlay.classList.add('open');
           });
           opTd.appendChild(opBtn);
           tr.appendChild(opTd);
+          return;
         }
 
         const td = document.createElement('td');
@@ -1316,8 +1347,9 @@
         const raw = localStorage.getItem(SHEET_PREFIX + s.id);
         if (raw) sObj = JSON.parse(raw) || sObj;
       } catch (e) {}
-      const firstNum = sObj.cols.find(c => c.type === 'number');
-      const total = firstNum ? computeColTotal(sObj, firstNum.id, true) : 0;
+      const firstNumIdx = sObj.cols.findIndex(c => c.type === 'number');
+      const opColId = firstNumIdx >= 0 ? findLinkedOpColId(sObj, firstNumIdx) : null;
+      const total = firstNumIdx >= 0 ? computeColTotal(sObj, sObj.cols[firstNumIdx].id, opColId) : 0;
 
       const wrap = document.createElement('div');
       wrap.className = 'sheet-card-wrap';
@@ -1431,6 +1463,13 @@
     fontModal.style.display = 'none';
   }
 
+  function syncColModalTypeUI() {
+    colTypeText.classList.toggle('active', editingColType === 'text');
+    colTypeNum.classList.toggle('active', editingColType === 'number');
+    colTypeOp.classList.toggle('active', editingColType === 'op');
+    colNameInput.style.display = editingColType === 'op' ? 'none' : 'block';
+  }
+
   function openColModal(idx) {
     editingColIdx = idx;
     const isNew = idx === null;
@@ -1446,14 +1485,15 @@
       editingColType = col.type;
       colDeleteBtn.style.display = sheet.cols.length > 1 ? 'inline-block' : 'none';
     }
-    colTypeText.classList.toggle('active', editingColType === 'text');
-    colTypeNum.classList.toggle('active', editingColType === 'number');
+    syncColModalTypeUI();
     renameModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
+    backupModal.style.display = 'none';
+    fontModal.style.display = 'none';
     colModal.style.display = 'block';
     modalBackdrop.classList.add('open');
-    setTimeout(() => colNameInput.focus(), 50);
+    if (editingColType !== 'op') setTimeout(() => colNameInput.focus(), 50);
   }
 
   function openConfirm(msg, cb) {
@@ -1532,7 +1572,11 @@
   });
 
   addRowBtn.addEventListener('click', () => {
-    sheet.rows.push({ op: '+', vals: {} });
+    const vals = {};
+    sheet.cols.forEach(c => {
+      vals[c.id] = c.type === 'op' ? '+' : '';
+    });
+    sheet.rows.push({ vals });
     saveSheet();
     renderTable();
     setTimeout(() => {
@@ -1544,31 +1588,45 @@
 
   colTypeText.addEventListener('click', () => {
     editingColType = 'text';
-    colTypeText.classList.add('active');
-    colTypeNum.classList.remove('active');
+    syncColModalTypeUI();
   });
 
   colTypeNum.addEventListener('click', () => {
     editingColType = 'number';
-    colTypeNum.classList.add('active');
-    colTypeText.classList.remove('active');
+    syncColModalTypeUI();
+  });
+
+  colTypeOp.addEventListener('click', () => {
+    editingColType = 'op';
+    syncColModalTypeUI();
   });
 
   document.getElementById('colCancelBtn').addEventListener('click', closeAllModals);
 
   document.getElementById('colSaveBtn').addEventListener('click', () => {
-    const name = colNameInput.value.trim() || (editingColType === 'number' ? '금액' : '메모');
+    const defaultName = editingColType === 'op' ? '±' : (editingColType === 'number' ? '금액' : '메모');
+    const name = editingColType === 'op' ? '±' : (colNameInput.value.trim() || defaultName);
     if (editingColIdx === null) {
-      const cid = 'c' + Date.now();
+      const cid = (editingColType === 'op' ? 'op_' : 'c') + Date.now();
       sheet.cols.push({
         id: cid,
         name,
         type: editingColType,
-        width: editingColType === 'number' ? 125 : 130
+        width: editingColType === 'op' ? 44 : (editingColType === 'number' ? 125 : 130)
       });
+      if (editingColType === 'op') {
+        sheet.rows.forEach(r => { r.vals[cid] = '+'; });
+      }
     } else {
-      sheet.cols[editingColIdx].name = name;
-      sheet.cols[editingColIdx].type = editingColType;
+      const col = sheet.cols[editingColIdx];
+      col.name = name;
+      col.type = editingColType;
+      if (editingColType === 'op') {
+        sheet.rows.forEach(r => {
+          const v = r.vals[col.id];
+          if (!['+', '-', '*', '/'].includes(v)) r.vals[col.id] = '+';
+        });
+      }
     }
     saveSheet();
     renderTable();
@@ -1800,17 +1858,18 @@
 
   opOverlay.addEventListener('click', (e) => {
     const choice = e.target.closest('.op-choice');
-    if (choice && activeOpRowIdx !== null) {
-      sheet.rows[activeOpRowIdx].op = choice.dataset.op;
+    if (choice && activeOpTarget) {
+      if (!sheet.rows[activeOpTarget.rIdx].vals) sheet.rows[activeOpTarget.rIdx].vals = {};
+      sheet.rows[activeOpTarget.rIdx].vals[activeOpTarget.colId] = choice.dataset.op;
       saveSheet();
       renderTable();
       opOverlay.classList.remove('open');
-      activeOpRowIdx = null;
+      activeOpTarget = null;
       return;
     }
     if (e.target === opOverlay) {
       opOverlay.classList.remove('open');
-      activeOpRowIdx = null;
+      activeOpTarget = null;
     }
   });
 
