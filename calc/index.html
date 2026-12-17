@@ -961,6 +961,7 @@
       <div class="sub-toolbar-right">
         <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
         <button class="hdr-chip-btn" id="backupBtn" style="color:var(--text-muted);">백업</button>
+        <button class="hdr-chip-btn" id="refreshBtn" title="새로고침" style="color:var(--text-muted); padding:0 8px;">↻</button>
       </div>
     </div>
     <div class="paper-scroll" id="paperScroll">
@@ -2954,6 +2955,25 @@
     updateTotalBar();
   });
 
+  async function doHardRefresh() {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      }
+    } catch {}
+    window.location.reload();
+  }
+
+  document.getElementById('refreshBtn').addEventListener('click', () => {
+    showToast('새로고침 중…');
+    setTimeout(doHardRefresh, 120);
+  });
+
   // Smooth GPU pinch-to-zoom & Pull-to-refresh
   const ptrIndicator = document.getElementById('ptrIndicator');
   let ptrStartY = 0;
@@ -2974,7 +2994,7 @@
       pinchTarget = pinchStartZoom;
       notebookTable.style.transformOrigin = 'top left';
       notebookTable.style.willChange = 'transform';
-    } else if (e.touches.length === 1 && paperScroll.scrollTop <= 0) {
+    } else if (!moveMode && e.touches.length === 1 && paperScroll.scrollTop <= 2) {
       ptrStartY = e.touches[0].clientY;
       ptrPulling = true;
       ptrReady = false;
@@ -2989,13 +3009,14 @@
       );
       pinchTarget = Math.min(280, Math.max(45, pinchStartZoom * (d / pinchDist)));
       notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 82)})`;
-    } else if (ptrPulling && e.touches.length === 1 && paperScroll.scrollTop <= 0) {
+    } else if (ptrPulling && e.touches.length === 1 && paperScroll.scrollTop <= 2) {
       const dy = e.touches[0].clientY - ptrStartY;
-      if (dy > 12) {
-        const h = Math.min(54, Math.round((dy - 12) * 0.55));
+      if (dy > 14) {
+        if (e.cancelable) e.preventDefault();
+        const h = Math.min(54, Math.round((dy - 14) * 0.65));
         ptrIndicator.style.transition = 'none';
         ptrIndicator.style.height = h + 'px';
-        ptrReady = dy > 82;
+        ptrReady = dy > 60;
         ptrIndicator.textContent = ptrReady ? '↻ 놓으면 새로고침' : '↓ 당겨서 새로고침';
       }
     }
@@ -3015,7 +3036,7 @@
       if (ptrReady) {
         ptrIndicator.textContent = '새로고침 중…';
         ptrIndicator.style.height = '40px';
-        setTimeout(() => { window.location.reload(); }, 180);
+        setTimeout(doHardRefresh, 150);
       } else {
         ptrIndicator.style.height = '0px';
       }
