@@ -1036,6 +1036,8 @@
         <button class="hdr-chip-btn" id="addRowBtn">+ 행</button>
         <button class="hdr-chip-btn" id="addColHeaderBtn">+ 열</button>
         <button class="hdr-chip-btn" id="addOpColBtn" title="수식 부호(±) 열 바로 추가">+ ±</button>
+        <button class="hdr-chip-btn" id="undoBtn" title="되돌리기" style="color:var(--text-muted); opacity:0.4; padding:0 7px;" disabled>↩</button>
+        <button class="hdr-chip-btn" id="redoBtn" title="앞으로가기" style="color:var(--text-muted); opacity:0.4; padding:0 7px;" disabled>↪</button>
       </div>
       <div class="sub-toolbar-right">
         <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
@@ -1242,6 +1244,54 @@
   }
 
   let sheet = defaultSheet();
+  const undoStack = [];
+  const redoStack = [];
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+
+  function syncUndoRedoBtns() {
+    if (undoBtn) {
+      undoBtn.disabled = undoStack.length === 0;
+      undoBtn.style.opacity = undoStack.length === 0 ? '0.38' : '1';
+      undoBtn.style.color = undoStack.length === 0 ? 'var(--text-muted)' : 'var(--theme)';
+    }
+    if (redoBtn) {
+      redoBtn.disabled = redoStack.length === 0;
+      redoBtn.style.opacity = redoStack.length === 0 ? '0.38' : '1';
+      redoBtn.style.color = redoStack.length === 0 ? 'var(--text-muted)' : 'var(--theme)';
+    }
+  }
+
+  function pushUndo() {
+    undoStack.push(JSON.stringify(sheet));
+    if (undoStack.length > 30) undoStack.shift();
+    redoStack.length = 0;
+    syncUndoRedoBtns();
+  }
+
+  undoBtn.addEventListener('click', () => {
+    if (undoStack.length === 0) return;
+    try {
+      redoStack.push(JSON.stringify(sheet));
+      sheet = JSON.parse(undoStack.pop());
+      saveSheet();
+      renderTable();
+      syncUndoRedoBtns();
+      showToast('되돌렸어요');
+    } catch {}
+  });
+
+  redoBtn.addEventListener('click', () => {
+    if (redoStack.length === 0) return;
+    try {
+      undoStack.push(JSON.stringify(sheet));
+      sheet = JSON.parse(redoStack.pop());
+      saveSheet();
+      renderTable();
+      syncUndoRedoBtns();
+      showToast('다시 실행했어요');
+    } catch {}
+  });
   let activeOpTarget = null; // { rIdx, colId }
   let editingColIdx = null;
   let editingColType = 'text';
@@ -1354,6 +1404,9 @@
   }
 
   function loadSheet(id) {
+    undoStack.length = 0;
+    redoStack.length = 0;
+    syncUndoRedoBtns();
     try {
       const raw = localStorage.getItem(SHEET_PREFIX + id);
       if (raw) {
@@ -1811,6 +1864,7 @@
           showToast('마지막 열은 삭제할 수 없어요');
           return;
         }
+        pushUndo();
         sheet.cols.splice(cIdx, 1);
         sheet.rows.forEach(r => { if (r.vals) delete r.vals[col.id]; });
         saveSheet();
@@ -2028,6 +2082,7 @@
             return;
           }
           // Second tap on selected cell -> open input editor
+          pushUndo();
           const inp = document.createElement('input');
           inp.type = 'text';
           inp.size = 1;
@@ -2109,6 +2164,7 @@
       delBtn.className = 'del-row-btn';
       delBtn.textContent = '✕';
       delBtn.addEventListener('click', () => {
+        pushUndo();
         if (sheet.rows.length <= 1) {
           sheet.rows[0] = { op: '+', vals: {} };
         } else {
@@ -2238,6 +2294,7 @@
       return;
     }
 
+    pushUndo();
     const movingSet = new Set(fromCols);
     const movingItems = fromCols.map(i => sheet.cols[i]).filter(Boolean);
     const remaining = sheet.cols.filter((_, idx) => !movingSet.has(idx));
@@ -2310,6 +2367,7 @@
       return;
     }
 
+    pushUndo();
     const movingSet = new Set(fromRows);
     const movingItems = fromRows.map(i => sheet.rows[i]).filter(Boolean);
     const remaining = sheet.rows.filter((_, idx) => !movingSet.has(idx));
@@ -2358,6 +2416,7 @@
     const { r1, r2, c1, c2, destR1, destC1 } = dragState;
     dragState = null;
     if (destR1 === undefined || destC1 === undefined || (destR1 === r1 && destC1 === c1)) return;
+    pushUndo();
     const rowsSpan = r2 - r1 + 1;
     const colsSpan = c2 - c1 + 1;
     while (sheet.rows.length < destR1 + rowsSpan) {
@@ -2365,31 +2424,44 @@
       sheet.cols.forEach(col => { vals[col.id] = col.type === 'op' ? '+' : ''; });
       sheet.rows.push({ vals });
     }
-    const snapshot = [];
+    const srcSnap = [];
+    const dstSnap = [];
     for (let r = 0; r < rowsSpan; r++) {
-      const rowArr = [];
+      const sRow = [];
+      const dRow = [];
       for (let c = 0; c < colsSpan; c++) {
-        const col = sheet.cols[c1 + c];
-        const v = (sheet.rows[r1 + r] && sheet.rows[r1 + r].vals && col) ? sheet.rows[r1 + r].vals[col.id] : '';
-        rowArr.push(v);
-        if (sheet.rows[r1 + r] && sheet.rows[r1 + r].vals && col) {
-          sheet.rows[r1 + r].vals[col.id] = col.type === 'op' ? '+' : '';
-        }
+        const sCol = sheet.cols[c1 + c];
+        const dCol = sheet.cols[destC1 + c];
+        const sv = (sheet.rows[r1 + r] && sheet.rows[r1 + r].vals && sCol) ? sheet.rows[r1 + r].vals[sCol.id] : '';
+        const dv = (sheet.rows[destR1 + r] && sheet.rows[destR1 + r].vals && dCol) ? sheet.rows[destR1 + r].vals[dCol.id] : '';
+        sRow.push(sv);
+        dRow.push(dv);
       }
-      snapshot.push(rowArr);
+      srcSnap.push(sRow);
+      dstSnap.push(dRow);
     }
     for (let r = 0; r < rowsSpan; r++) {
       for (let c = 0; c < colsSpan; c++) {
-        const col = sheet.cols[destC1 + c];
-        if (!col) continue;
-        if (!sheet.rows[destR1 + r].vals) sheet.rows[destR1 + r].vals = {};
-        sheet.rows[destR1 + r].vals[col.id] = snapshot[r][c];
+        const sCol = sheet.cols[c1 + c];
+        if (sCol && sheet.rows[r1 + r]) {
+          if (!sheet.rows[r1 + r].vals) sheet.rows[r1 + r].vals = {};
+          sheet.rows[r1 + r].vals[sCol.id] = dstSnap[r][c];
+        }
+      }
+    }
+    for (let r = 0; r < rowsSpan; r++) {
+      for (let c = 0; c < colsSpan; c++) {
+        const dCol = sheet.cols[destC1 + c];
+        if (dCol && sheet.rows[destR1 + r]) {
+          if (!sheet.rows[destR1 + r].vals) sheet.rows[destR1 + r].vals = {};
+          sheet.rows[destR1 + r].vals[dCol.id] = srcSnap[r][c];
+        }
       }
     }
     selRange = { r1: destR1, r2: destR1 + rowsSpan - 1, c1: destC1, c2: destC1 + colsSpan - 1, mode: 'cell' };
     saveSheet();
     renderTable();
-    showToast('선택한 칸을 옮겼어요');
+    showToast('선택한 칸을 바꿔 옮겼어요');
   }
 
   document.addEventListener('touchmove', (e) => {
