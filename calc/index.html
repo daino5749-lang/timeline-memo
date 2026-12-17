@@ -3297,6 +3297,18 @@
     window.location.reload();
   }
 
+  paperScroll.addEventListener('click', (e) => {
+    if (e.target === paperScroll || e.target === ptrIndicator) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      clearSelection();
+      if (moveMode && (moveSelCols.size || moveSelRows.size)) {
+        moveSelCols.clear();
+        moveSelRows.clear();
+        renderTable();
+      }
+    }
+  });
+
   // Smooth GPU pinch-to-zoom & Pull-to-refresh
   const ptrIndicator = document.getElementById('ptrIndicator');
   let ptrStartY = 0;
