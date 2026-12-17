@@ -2155,22 +2155,38 @@
       gCell.dataset.r = rIdx;
       gCell.textContent = String(rIdx + 1);
       gCell.addEventListener('touchstart', (e) => {
-        if (!moveMode) return;
+        const s = normSel(selRange);
+        const inSelectedRow = s && s.mode === 'row' && rIdx >= s.r1 && rIdx <= s.r2;
+        if (!moveMode && !inSelectedRow) return;
         if (e.cancelable) e.preventDefault();
         const t = e.touches[0];
         if (!t) return;
-        const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
-          ? Array.from(moveSelRows).sort((a, b) => a - b)
-          : [rIdx];
+        let rowsToMove;
+        if (moveMode) {
+          rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+            ? Array.from(moveSelRows).sort((a, b) => a - b)
+            : [rIdx];
+        } else {
+          rowsToMove = [];
+          for (let r = s.r1; r <= s.r2; r++) rowsToMove.push(r);
+        }
         dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: t.clientX, startY: t.clientY, moved: false };
       }, { passive: false });
       gCell.addEventListener('pointerdown', (e) => {
-        if (moveMode) {
+        const s = normSel(selRange);
+        const inSelectedRow = s && s.mode === 'row' && rIdx >= s.r1 && rIdx <= s.r2;
+        if (moveMode || inSelectedRow) {
           if (e.pointerType === 'touch') return;
           e.preventDefault();
-          const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
-            ? Array.from(moveSelRows).sort((a, b) => a - b)
-            : [rIdx];
+          let rowsToMove;
+          if (moveMode) {
+            rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+              ? Array.from(moveSelRows).sort((a, b) => a - b)
+              : [rIdx];
+          } else {
+            rowsToMove = [];
+            for (let r = s.r1; r <= s.r2; r++) rowsToMove.push(r);
+          }
           dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: e.clientX, startY: e.clientY, moved: false };
           return;
         }
