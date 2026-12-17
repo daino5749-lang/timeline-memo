@@ -171,6 +171,7 @@
   .notebook-table {
     border-collapse: separate;
     border-spacing: 0;
+    table-layout: fixed;
     width: max-content;
     position: relative;
   }
@@ -255,6 +256,7 @@
 
   .cell-input {
     width: 100%;
+    min-width: 0;
     height: 100%;
     border: none;
     outline: none;
@@ -1114,6 +1116,7 @@
         const td = document.createElement('td');
         const inp = document.createElement('input');
         inp.type = 'text';
+        inp.size = 1;
         inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
 
         if (col.type === 'number') {
