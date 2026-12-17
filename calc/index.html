@@ -1340,11 +1340,14 @@
   }
 
   function saveUndoRedo() {
-    try {
-      const id = (typeof meta !== 'undefined' && meta.activeId) ? meta.activeId : 'default';
-      localStorage.setItem('memocalc_undo_' + id, JSON.stringify(undoStack.slice(-20)));
-      localStorage.setItem('memocalc_redo_' + id, JSON.stringify(redoStack.slice(-20)));
-    } catch {}
+    const id = (typeof meta !== 'undefined' && meta.activeId) ? meta.activeId : 'default';
+    for (const limit of [15, 8, 4, 2, 1]) {
+      try {
+        localStorage.setItem('memocalc_undo_' + id, JSON.stringify(undoStack.slice(-limit)));
+        localStorage.setItem('memocalc_redo_' + id, JSON.stringify(redoStack.slice(-limit)));
+        return;
+      } catch {}
+    }
   }
 
   function loadUndoRedo(id) {
@@ -1970,6 +1973,7 @@
   selClearBtn.addEventListener('click', () => {
     const s = normSel(selRange);
     if (!s) return;
+    pushUndo();
     for (let r = s.r1; r <= s.r2; r++) {
       for (let c = s.c1; c <= s.c2; c++) {
         const col = sheet.cols[c];
