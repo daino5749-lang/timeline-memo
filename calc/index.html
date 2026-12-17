@@ -2413,11 +2413,7 @@
       const title = document.createElement('div');
       title.className = 'sheet-card-title';
       title.textContent = s.name;
-      const sub = document.createElement('div');
-      sub.className = 'sheet-card-sub';
-      sub.textContent = `열 ${sObj.cols.length}개 · 행 ${sObj.rows.length}줄`;
       info.appendChild(title);
-      info.appendChild(sub);
 
       const tot = document.createElement('div');
       tot.className = 'sheet-card-total';
