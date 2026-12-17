@@ -192,6 +192,11 @@
     touch-action: none;
     cursor: crosshair;
   }
+  .notebook-table td.cell-move-target {
+    background: var(--theme-soft) !important;
+    outline: 2px dashed var(--theme);
+    outline-offset: -2px;
+  }
 
   .notebook-table {
     border-collapse: separate;
@@ -2308,14 +2313,81 @@
     showToast(movingItems.length > 1 ? `${movingItems.length}개 행을 옮겼어요` : '행 순서를 바꿨어요');
   }
 
+  function updateCellMoveTarget(clientX, clientY) {
+    colGhostEl.style.left = clientX + 'px';
+    colGhostEl.style.top = clientY + 'px';
+    notebookTable.querySelectorAll('td.cell-move-target').forEach(el => el.classList.remove('cell-move-target'));
+    const el = document.elementFromPoint(clientX, clientY);
+    const td = el ? el.closest('td[data-r][data-c]') : null;
+    if (!td) return;
+    const hr = Number(td.dataset.r);
+    const hc = Number(td.dataset.c);
+    const dr = hr - dragState.anchorR;
+    const dc = hc - dragState.anchorC;
+    const rowsSpan = dragState.r2 - dragState.r1 + 1;
+    const colsSpan = dragState.c2 - dragState.c1 + 1;
+    const destR1 = Math.max(0, dragState.r1 + dr);
+    const destC1 = Math.max(0, Math.min(sheet.cols.length - colsSpan, dragState.c1 + dc));
+    dragState.destR1 = destR1;
+    dragState.destC1 = destC1;
+    for (let r = destR1; r < destR1 + rowsSpan; r++) {
+      for (let c = destC1; c < destC1 + colsSpan; c++) {
+        const targetTd = notebookTable.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+        if (targetTd) targetTd.classList.add('cell-move-target');
+      }
+    }
+  }
+
+  function finishCellMove() {
+    hideColGhost();
+    notebookTable.querySelectorAll('td.cell-move-target').forEach(el => el.classList.remove('cell-move-target'));
+    if (!dragState || dragState.mode !== 'cell-move') return;
+    const { r1, r2, c1, c2, destR1, destC1 } = dragState;
+    dragState = null;
+    if (destR1 === undefined || destC1 === undefined || (destR1 === r1 && destC1 === c1)) return;
+    const rowsSpan = r2 - r1 + 1;
+    const colsSpan = c2 - c1 + 1;
+    while (sheet.rows.length < destR1 + rowsSpan) {
+      const vals = {};
+      sheet.cols.forEach(col => { vals[col.id] = col.type === 'op' ? '+' : ''; });
+      sheet.rows.push({ vals });
+    }
+    const snapshot = [];
+    for (let r = 0; r < rowsSpan; r++) {
+      const rowArr = [];
+      for (let c = 0; c < colsSpan; c++) {
+        const col = sheet.cols[c1 + c];
+        const v = (sheet.rows[r1 + r] && sheet.rows[r1 + r].vals && col) ? sheet.rows[r1 + r].vals[col.id] : '';
+        rowArr.push(v);
+        if (sheet.rows[r1 + r] && sheet.rows[r1 + r].vals && col) {
+          sheet.rows[r1 + r].vals[col.id] = col.type === 'op' ? '+' : '';
+        }
+      }
+      snapshot.push(rowArr);
+    }
+    for (let r = 0; r < rowsSpan; r++) {
+      for (let c = 0; c < colsSpan; c++) {
+        const col = sheet.cols[destC1 + c];
+        if (!col) continue;
+        if (!sheet.rows[destR1 + r].vals) sheet.rows[destR1 + r].vals = {};
+        sheet.rows[destR1 + r].vals[col.id] = snapshot[r][c];
+      }
+    }
+    selRange = { r1: destR1, r2: destR1 + rowsSpan - 1, c1: destC1, c2: destC1 + colsSpan - 1, mode: 'cell' };
+    saveSheet();
+    renderTable();
+    showToast('선택한 칸을 옮겼어요');
+  }
+
   document.addEventListener('touchmove', (e) => {
     if (!dragState) return;
-    if (dragState.mode === 'col-move' || dragState.mode === 'row-move' || dragState.mode === 'cell') {
+    if (dragState.mode === 'col-move' || dragState.mode === 'row-move' || dragState.mode === 'cell' || dragState.mode === 'cell-move') {
       if (e.cancelable) e.preventDefault();
       const t = e.touches[0];
       if (!t) return;
       if (dragState.mode === 'col-move') updateColMoveTarget(t.clientX, t.clientY);
       else if (dragState.mode === 'row-move') updateRowMoveTarget(t.clientX, t.clientY);
+      else if (dragState.mode === 'cell-move') updateCellMoveTarget(t.clientX, t.clientY);
       else if (dragState.mode === 'cell') {
         const el = document.elementFromPoint(t.clientX, t.clientY);
         const td = el ? el.closest('td[data-r][data-c]') : null;
@@ -2335,36 +2407,57 @@
       finishColMove();
     } else if (dragState && dragState.mode === 'row-move') {
       finishRowMove();
+    } else if (dragState && dragState.mode === 'cell-move') {
+      finishCellMove();
     } else if (dragState && dragState.mode === 'cell') {
       setTimeout(() => { dragState = null; }, 50);
     }
   }, { passive: true });
   document.addEventListener('touchcancel', () => {
+    clearTimeout(cellHoldTimer);
+    cellHoldTimer = null;
+    paperScroll.style.touchAction = 'pan-x pan-y';
     if (dragState && dragState.mode === 'col-move') {
       finishColMove();
     } else if (dragState && dragState.mode === 'row-move') {
       finishRowMove();
+    } else if (dragState && dragState.mode === 'cell-move') {
+      finishCellMove();
     }
   }, { passive: true });
 
   let cellHoldTimer = null;
   notebookTable.addEventListener('pointerdown', (e) => {
     if (moveMode) return;
+    if (e.target.closest('.sel-handle')) return;
     const td = e.target.closest('td[data-r][data-c]');
     if (!td) return;
     const r = Number(td.dataset.r);
     const c = Number(td.dataset.c);
     const startX = e.clientX;
     const startY = e.clientY;
+    const curSel = normSel(selRange);
+    const inCurSel = curSel && r >= curSel.r1 && r <= curSel.r2 && c >= curSel.c1 && c <= curSel.c2;
+
     if (e.pointerType === 'mouse') {
-      dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
+      if (inCurSel) {
+        dragState = { mode: 'cell-move-pending', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, startX, startY, didDrag: false };
+      } else {
+        dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
+      }
     } else {
       clearTimeout(cellHoldTimer);
       cellHoldTimer = setTimeout(() => {
         paperScroll.style.touchAction = 'none';
-        dragState = { mode: 'cell', startR: r, startC: c, didDrag: true };
-        selRange = { r1: r, r2: r, c1: c, c2: c, mode: 'cell' };
-        applySelectionUI();
+        if (inCurSel) {
+          const cnt = (curSel.r2 - curSel.r1 + 1) * (curSel.c2 - curSel.c1 + 1);
+          dragState = { mode: 'cell-move', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, destR1: curSel.r1, destC1: curSel.c1, didDrag: true };
+          showColGhost(cnt > 1 ? `${cnt}칸 이동` : '1칸 이동', startX, startY);
+        } else {
+          dragState = { mode: 'cell', startR: r, startC: c, didDrag: true };
+          selRange = { r1: r, r2: r, c1: c, c2: c, mode: 'cell' };
+          applySelectionUI();
+        }
         if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       }, 200);
