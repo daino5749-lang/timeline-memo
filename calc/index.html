@@ -720,6 +720,7 @@
       <div class="sub-toolbar-left">
         <button class="hdr-chip-btn" id="addRowBtn">+ 행</button>
         <button class="hdr-chip-btn" id="addColHeaderBtn">+ 열</button>
+        <button class="hdr-chip-btn" id="addOpColBtn" title="수식 부호(±) 열 바로 추가">+ ±</button>
       </div>
       <div class="sub-toolbar-right">
         <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
@@ -911,6 +912,7 @@
   const paperScroll = document.getElementById('paperScroll');
   const notebookTable = document.getElementById('notebookTable');
   const addRowBtn = document.getElementById('addRowBtn');
+  const addOpColBtn = document.getElementById('addOpColBtn');
   const wonBtn = document.getElementById('wonBtn');
   const totalSums = document.getElementById('totalSums');
   const sheetsList = document.getElementById('sheetsList');
@@ -1585,6 +1587,18 @@
   });
 
   addColHeaderBtn.addEventListener('click', () => openColModal(null));
+
+  addOpColBtn.addEventListener('click', () => {
+    const cid = 'op_' + Date.now();
+    sheet.cols.push({ id: cid, name: '±', type: 'op', width: 44 });
+    sheet.rows.forEach(r => {
+      if (!r.vals) r.vals = {};
+      r.vals[cid] = '+';
+    });
+    saveSheet();
+    renderTable();
+    showToast('부호(±) 열을 추가했어요');
+  });
 
   colTypeText.addEventListener('click', () => {
     editingColType = 'text';
