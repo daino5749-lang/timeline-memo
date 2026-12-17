@@ -1339,10 +1339,31 @@
     }
   }
 
+  function saveUndoRedo() {
+    try {
+      const id = (typeof meta !== 'undefined' && meta.activeId) ? meta.activeId : 'default';
+      localStorage.setItem('memocalc_undo_' + id, JSON.stringify(undoStack.slice(-20)));
+      localStorage.setItem('memocalc_redo_' + id, JSON.stringify(redoStack.slice(-20)));
+    } catch {}
+  }
+
+  function loadUndoRedo(id) {
+    undoStack.length = 0;
+    redoStack.length = 0;
+    try {
+      const u = JSON.parse(localStorage.getItem('memocalc_undo_' + id) || '[]');
+      const r = JSON.parse(localStorage.getItem('memocalc_redo_' + id) || '[]');
+      if (Array.isArray(u)) u.forEach(x => undoStack.push(x));
+      if (Array.isArray(r)) r.forEach(x => redoStack.push(x));
+    } catch {}
+    syncUndoRedoBtns();
+  }
+
   function pushUndo() {
     undoStack.push(JSON.stringify(sheet));
-    if (undoStack.length > 30) undoStack.shift();
+    if (undoStack.length > 25) undoStack.shift();
     redoStack.length = 0;
+    saveUndoRedo();
     syncUndoRedoBtns();
   }
 
@@ -1352,6 +1373,7 @@
       redoStack.push(JSON.stringify(sheet));
       sheet = JSON.parse(undoStack.pop());
       saveSheet();
+      saveUndoRedo();
       renderTable();
       syncUndoRedoBtns();
       showToast('되돌렸어요');
@@ -1364,6 +1386,7 @@
       undoStack.push(JSON.stringify(sheet));
       sheet = JSON.parse(redoStack.pop());
       saveSheet();
+      saveUndoRedo();
       renderTable();
       syncUndoRedoBtns();
       showToast('다시 실행했어요');
@@ -1481,9 +1504,7 @@
   }
 
   function loadSheet(id) {
-    undoStack.length = 0;
-    redoStack.length = 0;
-    syncUndoRedoBtns();
+    loadUndoRedo(id);
     try {
       const raw = localStorage.getItem(SHEET_PREFIX + id);
       if (raw) {
