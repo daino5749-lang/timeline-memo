@@ -2705,6 +2705,15 @@
     } else if (dragState && dragState.mode === 'cell-move') {
       finishCellMove();
     } else if (dragState && dragState.mode === 'cell') {
+      if (fxTarget) {
+        const s = normSel(selRange);
+        if (s) {
+          const refTxt = (s.r1 === s.r2 && s.c1 === s.c2)
+            ? cellRef(s.r1, s.c1)
+            : `${cellRef(s.r1, s.c1)}:${cellRef(s.r2, s.c2)}`;
+          insertRefIntoFx(refTxt);
+        }
+      }
       setTimeout(() => { dragState = null; }, 50);
     } else {
       dragState = null;
@@ -3803,10 +3812,12 @@
   function insertRefIntoFx(refText) {
     const val = fxInput.value || '=';
     const pos = fxInput.selectionStart ?? val.length;
-    const next = val.slice(0, pos) + refText + val.slice(pos);
+    const before = val.slice(0, pos).trimEnd();
+    const needsComma = /[A-Z0-9)]$/i.test(before);
+    const ins = (needsComma ? ', ' : '') + refText;
+    const next = val.slice(0, pos) + ins + val.slice(pos);
     fxInput.value = next;
-    const newPos = pos + refText.length;
-    fxInput.focus();
+    const newPos = pos + ins.length;
     try { fxInput.setSelectionRange(newPos, newPos); } catch {}
   }
 
