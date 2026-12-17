@@ -2151,12 +2151,10 @@
   }
   function extractMemoSum(text) {
     if (!text || isSummaryMemo(text)) return 0;
-    const cleaned = String(text)
-      .replace(/#\S+/g, ' ')
-      .replace(/\d{1,2}:\d{2}/g, ' ')
-      .replace(/\d+[.\-/~]\d+(?:[.\-/~]\d+)*/g, ' ')
-      .replace(/\d+\s*(년|월|일|시|분|초|개|번|명|살|층|원|만|천|배|회|차|화|편|권|장|잔|병|봉|팩|kg|g|ml|L|km|m|cm|mm|px|%)/gi, ' ');
-    const tokens = cleaned.trim().split(/\s+/);
+    const withoutTags = String(text).replace(/#\S+/g, ' ').trim();
+    if (!withoutTags) return 0;
+    if (!/^[\d+\s]+$/.test(withoutTags)) return 0;
+    const tokens = withoutTags.split(/\s+/);
     let sum = 0;
     for (const tok of tokens) {
       if (/^[+]?\d{1,2}$/.test(tok)) {
