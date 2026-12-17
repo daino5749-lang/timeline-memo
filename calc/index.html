@@ -2659,29 +2659,18 @@
     const hc = Number(td.dataset.c);
     const rect = td.getBoundingClientRect();
     const relY = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
-    const insertMode = relY < 0.28 ? 'before' : (relY > 0.72 ? 'after' : 'swap');
-    const dr = hr - dragState.anchorR;
+    const insertMode = relY < 0.5 ? 'before' : 'after';
     const dc = hc - dragState.anchorC;
-    const rowsSpan = dragState.r2 - dragState.r1 + 1;
     const colsSpan = dragState.c2 - dragState.c1 + 1;
-    const destR1 = insertMode === 'swap' ? Math.max(0, dragState.r1 + dr) : hr;
+    const destR1 = hr;
     const destC1 = Math.max(0, Math.min(sheet.cols.length - colsSpan, dragState.c1 + dc));
     dragState.destR1 = destR1;
     dragState.destC1 = destC1;
     dragState.insertMode = insertMode;
-    if (insertMode === 'swap') {
-      for (let r = destR1; r < destR1 + rowsSpan; r++) {
-        for (let c = destC1; c < destC1 + colsSpan; c++) {
-          const targetTd = notebookTable.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
-          if (targetTd) targetTd.classList.add('cell-move-target');
-        }
-      }
-    } else {
-      const cls = insertMode === 'before' ? 'cell-insert-top' : 'cell-insert-bottom';
-      for (let c = destC1; c < destC1 + colsSpan; c++) {
-        const targetTd = notebookTable.querySelector(`td[data-r="${hr}"][data-c="${c}"]`);
-        if (targetTd) targetTd.classList.add(cls);
-      }
+    const cls = insertMode === 'before' ? 'cell-insert-top' : 'cell-insert-bottom';
+    for (let c = destC1; c < destC1 + colsSpan; c++) {
+      const targetTd = notebookTable.querySelector(`td[data-r="${hr}"][data-c="${c}"]`);
+      if (targetTd) targetTd.classList.add(cls);
     }
   }
 
