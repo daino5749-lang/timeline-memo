@@ -1954,7 +1954,10 @@
         const col = sheet.cols[c];
         if (!col || !sheet.rows[r]) continue;
         if (col.type === 'op') sheet.rows[r].vals[col.id] = '+';
-        else sheet.rows[r].vals[col.id] = '';
+        else {
+          sheet.rows[r].vals[col.id] = '';
+          if (sheet.rows[r].cellTypes) delete sheet.rows[r].cellTypes[col.id];
+        }
       }
     }
     saveSheet();
@@ -2260,7 +2263,8 @@
         const coveredBy = merges.find(m => rIdx >= m.r1 && rIdx <= m.r2 && cIdx >= m.c1 && cIdx <= m.c2);
         if (coveredBy && (rIdx !== coveredBy.r1 || cIdx !== coveredBy.c1)) return;
         const mergeAnchor = (coveredBy && rIdx === coveredBy.r1 && cIdx === coveredBy.c1) ? coveredBy : null;
-        if (col.type === 'op') {
+        const isCellOp = !!(row.cellTypes && row.cellTypes[col.id] === 'op');
+        if (col.type === 'op' || isCellOp) {
           const opTd = document.createElement('td');
           opTd.className = 'op-cell';
           opTd.dataset.r = rIdx;
@@ -3414,9 +3418,30 @@
   addColHeaderBtn.addEventListener('click', () => openColModal(null));
 
   addOpColBtn.addEventListener('click', () => {
+    const s = normSel(selRange);
+    if (s && s.mode === 'cell') {
+      pushUndo();
+      for (let r = s.r1; r <= s.r2; r++) {
+        const row = sheet.rows[r];
+        if (!row) continue;
+        if (!row.cellTypes) row.cellTypes = {};
+        if (!row.vals) row.vals = {};
+        for (let c = s.c1; c <= s.c2; c++) {
+          const col = sheet.cols[c];
+          if (!col || col.type === 'op') continue;
+          row.cellTypes[col.id] = 'op';
+          if (!['+', '-', '*', '/'].includes(row.vals[col.id])) {
+            row.vals[col.id] = '+';
+          }
+        }
+      }
+      saveSheet();
+      renderTable();
+      showToast('선택한 칸에 부호(±)를 넣었어요');
+      return;
+    }
     pushUndo();
     const cid = 'op_' + Date.now();
-    const s = normSel(selRange);
     const insertAt = s ? s.c2 + 1 : sheet.cols.length;
     sheet.cols.splice(insertAt, 0, { id: cid, name: '±', type: 'op', width: 44 });
     sheet.rows.forEach(r => {
