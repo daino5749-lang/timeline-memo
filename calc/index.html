@@ -2019,6 +2019,7 @@
           if (moveMode) return;
           if (dragState && dragState.didDrag) return;
           if (td.querySelector('input')) return;
+          e.stopPropagation();
           const s = normSel(selRange);
           const isSameSingleCell = s && s.mode === 'cell' && s.r1 === rIdx && s.r2 === rIdx && s.c1 === cIdx && s.c2 === cIdx;
           if (!isSameSingleCell) {
@@ -2032,6 +2033,8 @@
           inp.size = 1;
           inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
           inp.style.fontFamily = getFontStack(meta.font || 'Pretendard');
+          inp.addEventListener('touchstart', (te) => te.stopPropagation(), { passive: true });
+          inp.addEventListener('click', (ce) => ce.stopPropagation());
           if (col.type === 'number') {
             inp.inputMode = 'decimal';
             inp.placeholder = '0';
@@ -2052,15 +2055,26 @@
               updateColHeaderWidth(col.id);
             });
           }
+          const openedAt = Date.now();
           const finishEdit = () => {
+            if (Date.now() - openedAt < 120) {
+              setTimeout(() => { if (document.body.contains(inp)) inp.focus(); }, 20);
+              return;
+            }
             inp.remove();
             view.style.display = 'flex';
             refreshCellView();
             updateColHeaderWidth(col.id);
           };
-          inp.addEventListener('blur', finishEdit, { once: true });
+          inp.addEventListener('blur', finishEdit);
           inp.addEventListener('keydown', (ke) => {
-            if (ke.key === 'Enter') inp.blur();
+            if (ke.key === 'Enter') {
+              inp.removeEventListener('blur', finishEdit);
+              inp.remove();
+              view.style.display = 'flex';
+              refreshCellView();
+              updateColHeaderWidth(col.id);
+            }
           });
           view.style.display = 'none';
           td.appendChild(inp);
