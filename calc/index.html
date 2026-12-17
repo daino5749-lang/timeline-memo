@@ -345,13 +345,14 @@
     color: var(--text);
     font-family: var(--app-font, 'Pretendard', -apple-system, sans-serif);
     font-size: var(--cell-fs, 15px);
+    font-weight: var(--cell-fw, 400);
     padding: 0 10px;
   }
   .cell-input::placeholder { color: var(--text-muted); opacity: 0.4; }
   .cell-input.num {
     font-family: var(--app-font, 'JetBrains Mono', 'Pretendard', monospace);
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
+    font-weight: var(--num-fw, 700);
     text-align: right;
   }
 
@@ -1022,6 +1023,13 @@
         <button class="m-btn" id="fontSizeUp" style="height:32px; padding:0 12px;">+</button>
       </div>
     </div>
+    <div class="size-row" style="margin-top:-4px;">
+      <span style="font-size:13px; font-weight:600;">글자 굵기 (볼드체)</span>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button class="m-btn" id="fontBoldOffBtn" type="button" style="height:32px; padding:0 12px; font-weight:400;">보통</button>
+        <button class="m-btn" id="fontBoldOnBtn" type="button" style="height:32px; padding:0 12px; font-weight:700;">굵게 (B)</button>
+      </div>
+    </div>
     <div class="modal-row">
       <button class="m-btn" id="fontCancelBtn">취소</button>
       <button class="m-btn primary" id="fontApplyBtn">적용</button>
@@ -1318,8 +1326,11 @@
     const baseFs = meta.fontSize || 15;
     const fontName = meta.font || 'Pretendard';
     const stack = getFontStack(fontName);
+    const boldState = meta.fontBold; // undefined(기본: 숫자만 700), true(전체 700), false(전체 400)
     document.body.style.fontFamily = stack;
     document.documentElement.style.setProperty('--app-font', stack);
+    document.documentElement.style.setProperty('--cell-fw', boldState === true ? '700' : '400');
+    document.documentElement.style.setProperty('--num-fw', boldState === false ? '400' : '700');
     document.documentElement.style.setProperty('--row-h', Math.max(32, Math.round((36 + baseFs) * z / 100)) + 'px');
     document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(baseFs * z / 100)) + 'px');
   }
@@ -2361,19 +2372,25 @@
 
   let pendingFont = meta.font || 'Pretendard';
   let pendingFontSize = meta.fontSize || 15;
+  let pendingFontBold = meta.fontBold === true;
   let origFont = pendingFont;
   let origFontSize = pendingFontSize;
+  let origFontBold = meta.fontBold;
 
   const customFontInfo = document.getElementById('customFontInfo');
   const customFontNameEl = document.getElementById('customFontName');
   const importFontBtn = document.getElementById('importFontBtn');
   const importFontInput = document.getElementById('importFontInput');
   const removeCustomFontBtn = document.getElementById('removeCustomFontBtn');
+  const fontBoldOffBtn = document.getElementById('fontBoldOffBtn');
+  const fontBoldOnBtn = document.getElementById('fontBoldOnBtn');
 
   function renderFontModal() {
     const curFont = pendingFont;
     const curSize = pendingFontSize;
     fontSizeVal.textContent = curSize + 'px';
+    fontBoldOffBtn.classList.toggle('primary', pendingFontBold === false);
+    fontBoldOnBtn.classList.toggle('primary', pendingFontBold === true);
 
     if (meta.customFontName) {
       customFontInfo.style.display = 'flex';
@@ -2446,11 +2463,27 @@
     backupModal.style.display = 'none';
     origFont = meta.font || 'Pretendard';
     origFontSize = meta.fontSize || 15;
+    origFontBold = meta.fontBold;
     pendingFont = origFont;
     pendingFontSize = origFontSize;
+    pendingFontBold = meta.fontBold === true;
     renderFontModal();
     fontModal.style.display = 'block';
     modalBackdrop.classList.add('open');
+  });
+
+  fontBoldOffBtn.addEventListener('click', () => {
+    pendingFontBold = false;
+    meta.fontBold = false;
+    renderFontModal();
+    renderTable();
+  });
+
+  fontBoldOnBtn.addEventListener('click', () => {
+    pendingFontBold = true;
+    meta.fontBold = true;
+    renderFontModal();
+    renderTable();
   });
 
   document.getElementById('fontSizeDown').addEventListener('click', () => {
@@ -2470,6 +2503,7 @@
   document.getElementById('fontCancelBtn').addEventListener('click', () => {
     meta.font = origFont;
     meta.fontSize = origFontSize;
+    meta.fontBold = origFontBold;
     renderTable();
     closeAllModals();
   });
@@ -2477,6 +2511,7 @@
   document.getElementById('fontApplyBtn').addEventListener('click', () => {
     meta.font = pendingFont;
     meta.fontSize = pendingFontSize;
+    meta.fontBold = pendingFontBold;
     saveMeta();
     renderTable();
     closeAllModals();
