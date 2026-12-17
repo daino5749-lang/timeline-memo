@@ -214,8 +214,8 @@
     color: var(--theme);
   }
   .notebook-table thead th.gutter-hdr {
-    width: 34px;
-    min-width: 34px;
+    width: 28px;
+    min-width: 28px;
     padding: 0;
     text-align: center;
     font-size: 11px;
@@ -280,9 +280,9 @@
     box-shadow: inset -3px 0 0 0 var(--theme) !important;
   }
   .notebook-table thead th.op-hdr {
-    width: 44px;
-    min-width: 44px;
-    padding: 0;
+    width: 30px;
+    min-width: 24px;
+    padding: 0 2px;
     text-align: center;
     cursor: default;
   }
@@ -391,8 +391,9 @@
   }
   .sel-btn:active { transform: scale(0.95); }
   .notebook-table tbody td.op-cell {
-    width: 44px;
-    min-width: 44px;
+    width: 30px;
+    min-width: 24px;
+    padding: 0 2px;
     text-align: center;
   }
   .notebook-table tbody td.del-cell {
@@ -413,7 +414,7 @@
     font-family: var(--app-font, 'Pretendard', -apple-system, sans-serif);
     font-size: var(--cell-fs, 15px);
     font-weight: var(--cell-fw, 400);
-    padding: 0 10px;
+    padding: 0 6px;
   }
   .cell-input::placeholder { color: var(--text-muted); opacity: 0.4; }
   .cell-input.num {
@@ -453,13 +454,13 @@
   }
 
   .op-btn {
-    width: 28px;
-    height: 28px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     border: none;
     background: var(--theme-soft);
     color: var(--theme);
-    font-size: 17px;
+    font-size: 13px;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -1122,7 +1123,7 @@
     sheets: [{ id: 's1', name: '생활비 계산', color: '#E06C88' }],
     activeId: 's1',
     showWon: false,
-    zoom: 100,
+    zoom: 82,
     font: 'Pretendard',
     fontSize: 15,
     customColors: []
@@ -1388,7 +1389,7 @@
   }
 
   function applyZoomVars() {
-    const z = Math.min(160, Math.max(55, meta.zoom || 100));
+    const z = Math.min(280, Math.max(45, meta.zoom || 82));
     meta.zoom = z;
     const baseFs = meta.fontSize || 15;
     const fontName = meta.font || 'Pretendard';
@@ -1407,12 +1408,12 @@
   document.body.appendChild(measureSpan);
 
   function calcAutoColWidth(col) {
-    const z = meta.zoom || 100;
+    const z = meta.zoom || 82;
     const baseFs = meta.fontSize || 15;
     const fs = Math.max(10, Math.round(baseFs * z / 100));
-    const pad = Math.round(22 * z / 100);
-    const minW = Math.round(48 * z / 100);
-    const maxW = Math.round(300 * z / 100);
+    const pad = Math.round(14 * z / 100);
+    const minW = Math.round(38 * z / 100);
+    const maxW = Math.round(280 * z / 100);
     const fontName = meta.font || 'Pretendard';
 
     measureSpan.style.fontFamily = `'${fontName}', Pretendard, -apple-system, sans-serif`;
@@ -1445,7 +1446,8 @@
   function updateColHeaderWidth(colId) {
     const col = sheet.cols.find(c => c.id === colId);
     if (!col) return;
-    const w = calcAutoColWidth(col) + 18;
+    const z = meta.zoom || 82;
+    const w = col.type === 'op' ? Math.max(24, Math.round(30 * z / 100)) : calcAutoColWidth(col) + 14;
     const colEl = notebookTable.querySelector(`colgroup col[data-col-id="${colId}"]`);
     if (colEl) colEl.style.width = w + 'px';
     const th = notebookTable.querySelector(`thead th[data-col-id="${colId}"]`);
@@ -1614,16 +1616,16 @@
     // Colgroup for strict fixed-layout widths on iOS WebKit
     const colgroup = document.createElement('colgroup');
     const cgGutter = document.createElement('col');
-    cgGutter.style.width = '34px';
+    cgGutter.style.width = '28px';
     colgroup.appendChild(cgGutter);
     sheet.cols.forEach(col => {
       const cg = document.createElement('col');
       cg.dataset.colId = col.id;
-      cg.style.width = (col.type === 'op' ? Math.round(44 * z / 100) : calcAutoColWidth(col)) + 'px';
+      cg.style.width = (col.type === 'op' ? Math.max(24, Math.round(30 * z / 100)) : calcAutoColWidth(col)) + 'px';
       colgroup.appendChild(cg);
     });
     const cgDel = document.createElement('col');
-    cgDel.style.width = '38px';
+    cgDel.style.width = '32px';
     colgroup.appendChild(cgDel);
     notebookTable.appendChild(colgroup);
 
@@ -1660,12 +1662,13 @@
       lbl.className = 'th-label';
 
       if (col.type === 'op') {
-        const w = Math.round(56 * z / 100);
+        const w = Math.max(24, Math.round(30 * z / 100));
+        th.classList.add('op-hdr');
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
         lbl.textContent = col.name || '±';
       } else {
-        const w = calcAutoColWidth(col) + 18;
+        const w = calcAutoColWidth(col) + 14;
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
         lbl.textContent = col.name + ' ✎';
@@ -2961,7 +2964,7 @@
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
-      pinchStartZoom = meta.zoom || 100;
+      pinchStartZoom = meta.zoom || 82;
       pinchTarget = pinchStartZoom;
       notebookTable.style.transformOrigin = 'top left';
       notebookTable.style.willChange = 'transform';
@@ -2978,8 +2981,8 @@
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
-      pinchTarget = Math.min(160, Math.max(55, pinchStartZoom * (d / pinchDist)));
-      notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 100)})`;
+      pinchTarget = Math.min(280, Math.max(45, pinchStartZoom * (d / pinchDist)));
+      notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 82)})`;
     } else if (ptrPulling && e.touches.length === 1 && paperScroll.scrollTop <= 0) {
       const dy = e.touches[0].clientY - ptrStartY;
       if (dy > 12) {
