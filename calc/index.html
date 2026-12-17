@@ -995,6 +995,10 @@
       <span class="title-btn" style="cursor:default;">계산 시트 목록</span>
       <span style="width:34px;"></span>
     </header>
+    <div style="display:flex; gap:6px; padding:10px 14px 4px; background:var(--paper); border-bottom:1px solid var(--line);">
+      <button class="hdr-chip-btn" id="tabSheetsBtn" style="flex:1; height:32px; justify-content:center;">시트 목록</button>
+      <button class="hdr-chip-btn" id="tabTrashBtn" style="flex:1; height:32px; justify-content:center;">휴지통</button>
+    </div>
     <div class="list-scroll" id="sheetsList"></div>
     <button class="new-sheet-fab" id="newSheetBtn">+ 새 시트 만들기</button>
   </div>
@@ -2238,8 +2242,128 @@
     dragState = null;
   });
 
+  let listTab = 'sheets';
+  const tabSheetsBtn = document.getElementById('tabSheetsBtn');
+  const tabTrashBtn = document.getElementById('tabTrashBtn');
+
+  function syncListTabsUI() {
+    const trashCnt = Array.isArray(meta.trash) ? meta.trash.length : 0;
+    tabSheetsBtn.textContent = `시트 목록 (${meta.sheets.length})`;
+    tabTrashBtn.textContent = trashCnt > 0 ? `휴지통 (${trashCnt})` : '휴지통';
+    tabSheetsBtn.style.background = listTab === 'sheets' ? 'var(--theme)' : 'transparent';
+    tabSheetsBtn.style.color = listTab === 'sheets' ? 'var(--theme-text)' : 'var(--text-muted)';
+    tabSheetsBtn.style.borderColor = listTab === 'sheets' ? 'var(--theme)' : 'var(--line)';
+    tabTrashBtn.style.background = listTab === 'trash' ? 'var(--theme)' : 'transparent';
+    tabTrashBtn.style.color = listTab === 'trash' ? 'var(--theme-text)' : 'var(--text-muted)';
+    tabTrashBtn.style.borderColor = listTab === 'trash' ? 'var(--theme)' : 'var(--line)';
+    newSheetBtn.style.display = listTab === 'sheets' ? 'block' : 'none';
+  }
+
+  tabSheetsBtn.addEventListener('click', () => {
+    listTab = 'sheets';
+    renderSheetsList();
+  });
+  tabTrashBtn.addEventListener('click', () => {
+    listTab = 'trash';
+    renderSheetsList();
+  });
+
   function renderSheetsList() {
+    if (!Array.isArray(meta.trash)) meta.trash = [];
+    syncListTabsUI();
     sheetsList.innerHTML = '';
+
+    if (listTab === 'trash') {
+      if (meta.trash.length === 0) {
+        sheetsList.innerHTML = `<div style="text-align:center; padding:48px 16px; color:var(--text-muted); font-size:14px;">휴지통이 비어 있어요</div>`;
+        return;
+      }
+      meta.trash.forEach(s => {
+        let sObj = defaultSheet();
+        try {
+          const raw = localStorage.getItem(SHEET_PREFIX + s.id);
+          if (raw) sObj = JSON.parse(raw) || sObj;
+        } catch (e) {}
+        const firstNumIdx = sObj.cols.findIndex(c => c.type === 'number');
+        const opColId = firstNumIdx >= 0 ? findLinkedOpColId(sObj, firstNumIdx) : null;
+        const total = firstNumIdx >= 0 ? computeColTotal(sObj, sObj.cols[firstNumIdx].id, opColId) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'sheet-card';
+        card.style.marginBottom = '10px';
+        card.style.cursor = 'default';
+
+        const dot = document.createElement('span');
+        dot.className = 'sheet-card-dot';
+        dot.style.background = s.color || '#E06C88';
+
+        const info = document.createElement('div');
+        info.className = 'sheet-card-info';
+        const title = document.createElement('div');
+        title.className = 'sheet-card-title';
+        title.textContent = s.name;
+        const sub = document.createElement('div');
+        sub.className = 'sheet-card-sub';
+        sub.textContent = `${s.deletedAt || ''} · ${formatNum(total)}`;
+        info.appendChild(title);
+        info.appendChild(sub);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex; gap:6px; flex-shrink:0;';
+
+        const restoreBtn = document.createElement('button');
+        restoreBtn.className = 'hdr-chip-btn';
+        restoreBtn.textContent = '복원';
+        restoreBtn.style.color = 'var(--theme)';
+        restoreBtn.addEventListener('click', () => {
+          meta.trash = meta.trash.filter(item => item.id !== s.id);
+          meta.sheets.push({ id: s.id, name: s.name, color: s.color });
+          saveMeta();
+          renderSheetsList();
+          showToast(`'${s.name}' 시트를 복원했어요`);
+        });
+
+        const permDelBtn = document.createElement('button');
+        permDelBtn.className = 'hdr-chip-btn';
+        permDelBtn.textContent = '삭제';
+        permDelBtn.style.color = 'var(--danger)';
+        permDelBtn.addEventListener('click', () => {
+          openConfirm(`'${s.name}' 시트를 영구 삭제할까요?\n되돌릴 수 없어요.`, () => {
+            meta.trash = meta.trash.filter(item => item.id !== s.id);
+            try { localStorage.removeItem(SHEET_PREFIX + s.id); } catch (err) {}
+            saveMeta();
+            renderSheetsList();
+            showToast('영구 삭제했어요');
+          });
+        });
+
+        actions.appendChild(restoreBtn);
+        actions.appendChild(permDelBtn);
+        card.appendChild(dot);
+        card.appendChild(info);
+        card.appendChild(actions);
+        sheetsList.appendChild(card);
+      });
+
+      const emptyBtn = document.createElement('button');
+      emptyBtn.className = 'm-btn danger';
+      emptyBtn.textContent = '휴지통 비우기';
+      emptyBtn.style.cssText = 'width:100%; margin-top:8px; height:40px;';
+      emptyBtn.addEventListener('click', () => {
+        openConfirm(`휴지통의 시트 ${meta.trash.length}개를 모두 영구 삭제할까요?`, () => {
+          meta.trash.forEach(item => {
+            try { localStorage.removeItem(SHEET_PREFIX + item.id); } catch (err) {}
+          });
+          meta.trash = [];
+          saveMeta();
+          renderSheetsList();
+          showToast('휴지통을 비웠어요');
+        });
+      });
+      sheetsList.appendChild(emptyBtn);
+      return;
+    }
+
     let openedCard = null;
     meta.sheets.forEach(s => {
       let sObj = defaultSheet();
@@ -2263,13 +2387,17 @@
           card.style.transform = 'translateX(0)';
           return;
         }
-        openConfirm(`'${s.name}' 시트를 삭제할까요?`, () => {
+        openConfirm(`'${s.name}' 시트를 휴지통으로 보낼까요?`, () => {
+          if (!Array.isArray(meta.trash)) meta.trash = [];
+          const d = new Date();
+          const delTime = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 삭제`;
           meta.sheets = meta.sheets.filter(item => item.id !== s.id);
+          meta.trash.unshift({ id: s.id, name: s.name, color: s.color, deletedAt: delTime });
           if (meta.activeId === s.id) meta.activeId = meta.sheets[0].id;
-          try { localStorage.removeItem(SHEET_PREFIX + s.id); } catch (err) {}
           saveMeta();
           renderSheetsList();
           applyThemeColor(getActiveMeta().color);
+          showToast('휴지통으로 보냈어요');
         });
       });
 
@@ -2873,7 +3001,8 @@
 
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
     const allSheets = {};
-    meta.sheets.forEach(s => {
+    const trashList = Array.isArray(meta.trash) ? meta.trash : [];
+    [...meta.sheets, ...trashList].forEach(s => {
       try {
         const raw = localStorage.getItem(SHEET_PREFIX + s.id);
         allSheets[s.id] = raw ? JSON.parse(raw) : defaultSheet();
