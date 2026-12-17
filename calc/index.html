@@ -167,6 +167,31 @@
     touch-action: pan-x pan-y;
     background: var(--paper);
   }
+  .paper-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .paper-scroll::-webkit-scrollbar-thumb {
+    background: rgba(140, 140, 150, 0.38);
+    border-radius: 999px;
+  }
+  .paper-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .sel-handle {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--theme);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+    z-index: 6;
+    touch-action: none;
+    cursor: crosshair;
+  }
 
   .notebook-table {
     border-collapse: separate;
@@ -1547,6 +1572,7 @@
 
   function applySelectionUI() {
     const s = normSel(selRange);
+    notebookTable.querySelectorAll('.sel-handle').forEach(el => el.remove());
     notebookTable.querySelectorAll('td.cell-selected').forEach(el => el.classList.remove('cell-selected'));
     notebookTable.querySelectorAll('td.row-selected').forEach(el => el.classList.remove('row-selected'));
     notebookTable.querySelectorAll('th.col-selected').forEach(el => el.classList.remove('col-selected'));
@@ -1592,6 +1618,27 @@
 
     const rowCnt = r2 - r1 + 1;
     const colCnt = c2 - c1 + 1;
+    if (s.mode === 'cell') {
+      const cornerTd = notebookTable.querySelector(`td[data-r="${r2}"][data-c="${c2}"]`);
+      if (cornerTd) {
+        cornerTd.style.position = 'relative';
+        const handle = document.createElement('div');
+        handle.className = 'sel-handle';
+        handle.addEventListener('touchstart', (e) => {
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+          paperScroll.style.touchAction = 'none';
+          dragState = { mode: 'cell', startR: r1, startC: c1, didDrag: true };
+        }, { passive: false });
+        handle.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch') return;
+          e.preventDefault();
+          e.stopPropagation();
+          dragState = { mode: 'cell', startR: r1, startC: c1, didDrag: true };
+        });
+        cornerTd.appendChild(handle);
+      }
+    }
     if (s.mode === 'cell' && rowCnt === 1 && colCnt === 1) {
       selBar.classList.remove('open');
       return;
@@ -2262,19 +2309,34 @@
   }
 
   document.addEventListener('touchmove', (e) => {
-    if (!dragState || (dragState.mode !== 'col-move' && dragState.mode !== 'row-move')) return;
-    if (e.cancelable) e.preventDefault();
-    const t = e.touches[0];
-    if (!t) return;
-    if (dragState.mode === 'col-move') updateColMoveTarget(t.clientX, t.clientY);
-    else updateRowMoveTarget(t.clientX, t.clientY);
+    if (!dragState) return;
+    if (dragState.mode === 'col-move' || dragState.mode === 'row-move' || dragState.mode === 'cell') {
+      if (e.cancelable) e.preventDefault();
+      const t = e.touches[0];
+      if (!t) return;
+      if (dragState.mode === 'col-move') updateColMoveTarget(t.clientX, t.clientY);
+      else if (dragState.mode === 'row-move') updateRowMoveTarget(t.clientX, t.clientY);
+      else if (dragState.mode === 'cell') {
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const td = el ? el.closest('td[data-r][data-c]') : null;
+        if (td) {
+          selRange = { r1: dragState.startR, r2: Number(td.dataset.r), c1: dragState.startC, c2: Number(td.dataset.c), mode: 'cell' };
+          applySelectionUI();
+        }
+      }
+    }
   }, { passive: false });
 
   document.addEventListener('touchend', () => {
+    clearTimeout(cellHoldTimer);
+    cellHoldTimer = null;
+    paperScroll.style.touchAction = 'pan-x pan-y';
     if (dragState && dragState.mode === 'col-move') {
       finishColMove();
     } else if (dragState && dragState.mode === 'row-move') {
       finishRowMove();
+    } else if (dragState && dragState.mode === 'cell') {
+      setTimeout(() => { dragState = null; }, 50);
     }
   }, { passive: true });
   document.addEventListener('touchcancel', () => {
@@ -2299,11 +2361,13 @@
     } else {
       clearTimeout(cellHoldTimer);
       cellHoldTimer = setTimeout(() => {
+        paperScroll.style.touchAction = 'none';
         dragState = { mode: 'cell', startR: r, startC: c, didDrag: true };
         selRange = { r1: r, r2: r, c1: c, c2: c, mode: 'cell' };
         applySelectionUI();
+        if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      }, 240);
+      }, 200);
     }
   });
 
@@ -3317,6 +3381,8 @@
   let pinchDist = 0;
   let pinchStartZoom = 100;
   let pinchTarget = 100;
+  let twoFingerPrevX = 0;
+  let twoFingerPrevY = 0;
   paperScroll.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
       ptrPulling = false;
@@ -3325,6 +3391,8 @@
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
+      twoFingerPrevX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      twoFingerPrevY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       pinchStartZoom = meta.zoom || 82;
       pinchTarget = pinchStartZoom;
       notebookTable.style.transformOrigin = 'top left';
@@ -3342,8 +3410,18 @@
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
-      pinchTarget = Math.min(280, Math.max(45, pinchStartZoom * (d / pinchDist)));
-      notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 82)})`;
+      const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const dx = cx - twoFingerPrevX;
+      const dy = cy - twoFingerPrevY;
+      twoFingerPrevX = cx;
+      twoFingerPrevY = cy;
+      paperScroll.scrollLeft -= dx;
+      paperScroll.scrollTop -= dy;
+      if (Math.abs(d - pinchDist) > 12) {
+        pinchTarget = Math.min(280, Math.max(45, pinchStartZoom * (d / pinchDist)));
+        notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 82)})`;
+      }
     } else if (ptrPulling && e.touches.length === 1 && paperScroll.scrollTop <= 2) {
       const dy = e.touches[0].clientY - ptrStartY;
       if (dy > 14) {
