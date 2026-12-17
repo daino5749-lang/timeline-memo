@@ -2260,11 +2260,15 @@
         const coveredBy = merges.find(m => rIdx >= m.r1 && rIdx <= m.r2 && cIdx >= m.c1 && cIdx <= m.c2);
         if (coveredBy && (rIdx !== coveredBy.r1 || cIdx !== coveredBy.c1)) return;
         const mergeAnchor = (coveredBy && rIdx === coveredBy.r1 && cIdx === coveredBy.c1) ? coveredBy : null;
-        if (col.type === 'op' && !mergeAnchor) {
+        if (col.type === 'op') {
           const opTd = document.createElement('td');
           opTd.className = 'op-cell';
           opTd.dataset.r = rIdx;
           opTd.dataset.c = cIdx;
+          if (mergeAnchor) {
+            opTd.rowSpan = mergeAnchor.r2 - mergeAnchor.r1 + 1;
+            opTd.colSpan = mergeAnchor.c2 - mergeAnchor.c1 + 1;
+          }
           const opVal = (row.vals && row.vals[col.id]) || '+';
           const opBtn = document.createElement('button');
           opBtn.className = 'op-btn';
