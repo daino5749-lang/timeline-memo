@@ -1949,19 +1949,30 @@
     }
     if (s.r2 === s.r1 && s.c2 === s.c1) return;
     let firstVal = '';
+    let firstIsOp = false;
     for (let r = s.r1; r <= s.r2; r++) {
       for (let c = s.c1; c <= s.c2; c++) {
         const col = sheet.cols[c];
-        if (!col || col.type === 'op') continue;
+        if (!col) continue;
+        const isOp = col.type === 'op' || !!(sheet.rows[r] && sheet.rows[r].cellTypes && sheet.rows[r].cellTypes[col.id] === 'op');
         const v = sheet.rows[r] && sheet.rows[r].vals ? sheet.rows[r].vals[col.id] : '';
-        if (v !== '' && v !== undefined && firstVal === '') firstVal = v;
-        if (sheet.rows[r] && sheet.rows[r].vals) sheet.rows[r].vals[col.id] = '';
+        if (firstVal === '' && v !== '' && v !== undefined) {
+          firstVal = v;
+          firstIsOp = isOp;
+        }
+        if (sheet.rows[r] && sheet.rows[r].vals) {
+          sheet.rows[r].vals[col.id] = col.type === 'op' ? '+' : '';
+        }
       }
     }
     const anchorCol = sheet.cols[s.c1];
     if (anchorCol && sheet.rows[s.r1]) {
       if (!sheet.rows[s.r1].vals) sheet.rows[s.r1].vals = {};
-      sheet.rows[s.r1].vals[anchorCol.id] = firstVal;
+      sheet.rows[s.r1].vals[anchorCol.id] = firstVal || (anchorCol.type === 'op' ? '+' : '');
+      if (firstIsOp && anchorCol.type !== 'op') {
+        if (!sheet.rows[s.r1].cellTypes) sheet.rows[s.r1].cellTypes = {};
+        sheet.rows[s.r1].cellTypes[anchorCol.id] = 'op';
+      }
     }
     sheet.merges.push({ r1: s.r1, r2: s.r2, c1: s.c1, c2: s.c2 });
     selRange = { r1: s.r1, r2: s.r1, c1: s.c1, c2: s.c1, mode: 'cell' };
@@ -2923,7 +2934,7 @@
   let cellHoldTimer = null;
   notebookTable.addEventListener('touchstart', (e) => {
     if (moveMode || e.touches.length >= 2) return;
-    if (e.target.closest('.sel-handle') || e.target.closest('input') || e.target.closest('.op-btn') || e.target.closest('.del-row-btn')) return;
+    if (e.target.closest('.sel-handle') || e.target.closest('input') || e.target.closest('.del-row-btn')) return;
     const td = e.target.closest('td[data-r][data-c]');
     if (!td) return;
     const t = e.touches[0];
