@@ -298,17 +298,71 @@
     border: none;
     background: transparent;
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 13px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    opacity: 0.55;
+    opacity: 0.25;
+    transition: opacity 0.15s, color 0.15s, background 0.15s, transform 0.12s;
   }
-  .del-row-btn:active {
+  .notebook-table tbody tr:hover .del-row-btn,
+  .notebook-table tbody tr:focus-within .del-row-btn,
+  .notebook-table tbody tr.row-active .del-row-btn {
     opacity: 1;
     color: var(--danger);
     background: rgba(217, 72, 95, 0.12);
+  }
+  .del-row-btn:active {
+    transform: scale(0.9);
+    opacity: 1;
+    color: var(--danger);
+    background: rgba(217, 72, 95, 0.22);
+  }
+
+  .th-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+  }
+  .th-inner.center { justify-content: center; }
+  .th-inner.right { justify-content: flex-end; }
+  .th-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .del-col-btn {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.25;
+    transition: opacity 0.15s, color 0.15s, background 0.15s, transform 0.12s;
+  }
+  .notebook-table thead th:hover .del-col-btn,
+  .notebook-table thead th:focus-within .del-col-btn,
+  .notebook-table thead th.col-active .del-col-btn {
+    opacity: 1;
+    color: var(--danger);
+    background: rgba(217, 72, 95, 0.14);
+  }
+  .del-col-btn:active {
+    transform: scale(0.9);
+    opacity: 1;
+    color: var(--danger);
+    background: rgba(217, 72, 95, 0.24);
   }
 
   .sub-toolbar {
@@ -1172,7 +1226,7 @@
   function updateColHeaderWidth(colId) {
     const col = sheet.cols.find(c => c.id === colId);
     if (!col) return;
-    const w = calcAutoColWidth(col);
+    const w = calcAutoColWidth(col) + 18;
     const colEl = notebookTable.querySelector(`colgroup col[data-col-id="${colId}"]`);
     if (colEl) colEl.style.width = w + 'px';
     const th = notebookTable.querySelector(`thead th[data-col-id="${colId}"]`);
@@ -1219,19 +1273,44 @@
     sheet.cols.forEach((col, cIdx) => {
       const th = document.createElement('th');
       th.dataset.colId = col.id;
+      const inner = document.createElement('div');
+      inner.className = 'th-inner' + (col.type === 'op' ? ' center' : (col.type === 'number' ? ' right' : ''));
+      const lbl = document.createElement('span');
+      lbl.className = 'th-label';
+
       if (col.type === 'op') {
-        const w = Math.round(44 * z / 100);
+        const w = Math.round(56 * z / 100);
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
-        th.style.textAlign = 'center';
-        th.textContent = col.name || '±';
+        lbl.textContent = col.name || '±';
       } else {
-        const w = calcAutoColWidth(col);
+        const w = calcAutoColWidth(col) + 18;
         th.style.width = w + 'px';
         th.style.minWidth = w + 'px';
-        th.style.textAlign = col.type === 'number' ? 'right' : 'left';
-        th.textContent = col.name + ' ✎';
+        lbl.textContent = col.name + ' ✎';
       }
+
+      const delColBtn = document.createElement('button');
+      delColBtn.className = 'del-col-btn';
+      delColBtn.type = 'button';
+      delColBtn.textContent = '✕';
+      delColBtn.title = '열 삭제';
+      delColBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (sheet.cols.length <= 1) {
+          showToast('마지막 열은 삭제할 수 없어요');
+          return;
+        }
+        sheet.cols.splice(cIdx, 1);
+        sheet.rows.forEach(r => { if (r.vals) delete r.vals[col.id]; });
+        saveSheet();
+        renderTable();
+        showToast('열을 삭제했어요');
+      });
+
+      inner.appendChild(lbl);
+      inner.appendChild(delColBtn);
+      th.appendChild(inner);
       th.title = '눌러서 열 설정';
       th.addEventListener('click', () => openColModal(cIdx));
       hRow.appendChild(th);
@@ -1337,6 +1416,14 @@
     });
 
     notebookTable.appendChild(tbody);
+    notebookTable.onfocusin = (e) => {
+      const td = e.target && e.target.closest ? e.target.closest('td') : null;
+      notebookTable.querySelectorAll('thead th.col-active').forEach(el => el.classList.remove('col-active'));
+      if (td && td.cellIndex >= 0) {
+        const th = notebookTable.querySelector(`thead tr th:nth-child(${td.cellIndex + 1})`);
+        if (th) th.classList.add('col-active');
+      }
+    };
     updateTotalBar();
   }
 
