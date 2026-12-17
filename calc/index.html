@@ -2298,8 +2298,16 @@
           const opBtn = document.createElement('button');
           opBtn.className = 'op-btn';
           opBtn.textContent = opSymbol(opVal);
-          opBtn.addEventListener('click', () => {
+          opBtn.addEventListener('click', (e) => {
             if (dragState && dragState.didDrag) return;
+            e.stopPropagation();
+            const s = normSel(selRange);
+            const isSameSingleCell = s && s.mode === 'cell' && s.r1 === rIdx && s.r2 === rIdx && s.c1 === cIdx && s.c2 === cIdx;
+            if (!isSameSingleCell) {
+              selRange = { r1: rIdx, r2: rIdx, c1: cIdx, c2: cIdx, mode: 'cell' };
+              applySelectionUI();
+              return;
+            }
             activeOpTarget = { rIdx, colId: col.id };
             opOverlay.querySelectorAll('.op-choice').forEach(btn => {
               btn.classList.toggle('active', btn.dataset.op === opVal);
