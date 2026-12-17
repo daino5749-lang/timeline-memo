@@ -190,7 +190,25 @@
     padding: 0 10px;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
     white-space: nowrap;
+  }
+  .col-move-ghost {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--theme);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    transform: translate(-50%, -130%);
+    white-space: nowrap;
+    display: none;
   }
   .notebook-table thead th:hover {
     color: var(--theme);
@@ -1635,39 +1653,78 @@
       th.appendChild(inner);
       th.title = '탭해서 열 설정 · 꾹 눌러서 열 순서 이동';
       let thHoldTimer = null;
-      let thDragged = false;
-      th.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('.del-col-btn')) return;
-        thDragged = false;
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const beginColMove = () => {
-          thDragged = true;
-          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx };
+      let thMoved = false;
+      let thStartX = 0;
+      let thStartY = 0;
+      let thDidMoveCol = false;
+
+      const startHold = (clientX, clientY) => {
+        thMoved = false;
+        thDidMoveCol = false;
+        thStartX = clientX;
+        thStartY = clientY;
+        clearTimeout(thHoldTimer);
+        thHoldTimer = setTimeout(() => {
+          thDidMoveCol = true;
+          ignoreColClickUntil = Date.now() + 600;
+          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx, insertAfter: false };
           th.classList.add('col-dragging');
           selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: cIdx, c2: cIdx, mode: 'col' };
           applySelectionUI();
-          paperScroll.style.touchAction = 'none';
+          showColGhost(col.name, clientX, clientY);
           if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
-          showToast('좌우로 끌어 열 순서를 바꾸세요');
-        };
-        thHoldTimer = setTimeout(beginColMove, 280);
-        const cancelHold = (ev) => {
-          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) {
-            clearTimeout(thHoldTimer);
-          }
-        };
-        th.addEventListener('pointermove', cancelHold);
-        const cleanupHold = () => {
+        }, 260);
+      };
+
+      const checkHoldCancel = (clientX, clientY) => {
+        if (!thDidMoveCol && Math.hypot(clientX - thStartX, clientY - thStartY) > 10) {
+          thMoved = true;
           clearTimeout(thHoldTimer);
-          th.removeEventListener('pointermove', cancelHold);
-        };
-        th.addEventListener('pointerup', cleanupHold, { once: true });
-        th.addEventListener('pointercancel', cleanupHold, { once: true });
+        }
+      };
+
+      th.addEventListener('touchstart', (e) => {
+        if (e.target.closest('.del-col-btn')) return;
+        const t = e.touches[0];
+        if (!t) return;
+        startHold(t.clientX, t.clientY);
+      }, { passive: true });
+
+      th.addEventListener('touchmove', (e) => {
+        const t = e.touches[0];
+        if (!t) return;
+        checkHoldCancel(t.clientX, t.clientY);
+      }, { passive: true });
+
+      th.addEventListener('touchend', () => {
+        clearTimeout(thHoldTimer);
+      }, { passive: true });
+
+      th.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        if (e.target.closest('.del-col-btn')) return;
+        startHold(e.clientX, e.clientY);
       });
+
+      th.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        checkHoldCancel(e.clientX, e.clientY);
+      });
+
+      th.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'touch') return;
+        clearTimeout(thHoldTimer);
+      });
+
       th.addEventListener('click', (e) => {
         if (e.target.closest('.del-col-btn')) return;
-        if (thDragged) { thDragged = false; return; }
+        if (Date.now() < ignoreColClickUntil || thDidMoveCol || thMoved) {
+          e.preventDefault();
+          e.stopPropagation();
+          thDidMoveCol = false;
+          thMoved = false;
+          return;
+        }
         openColModal(cIdx);
       });
       hRow.appendChild(th);
@@ -1823,6 +1880,73 @@
     applySelectionUI();
   }
 
+  let ignoreColClickUntil = 0;
+  const colGhostEl = document.createElement('div');
+  colGhostEl.className = 'col-move-ghost';
+  document.body.appendChild(colGhostEl);
+  function showColGhost(label, x, y) {
+    colGhostEl.textContent = label;
+    colGhostEl.style.left = x + 'px';
+    colGhostEl.style.top = y + 'px';
+    colGhostEl.style.display = 'block';
+  }
+  function hideColGhost() {
+    colGhostEl.style.display = 'none';
+  }
+
+  function updateColMoveTarget(clientX, clientY) {
+    colGhostEl.style.left = clientX + 'px';
+    colGhostEl.style.top = clientY + 'px';
+    notebookTable.querySelectorAll('.col-drop-left, .col-drop-right').forEach(node => {
+      node.classList.remove('col-drop-left', 'col-drop-right');
+    });
+    const elAt = document.elementFromPoint(clientX, clientY);
+    const targetCell = elAt ? elAt.closest('th[data-c], td[data-c]') : null;
+    if (targetCell) {
+      const targetC = Number(targetCell.dataset.c);
+      const rect = targetCell.getBoundingClientRect();
+      const isRight = clientX > rect.left + rect.width / 2;
+      dragState.toC = targetC;
+      dragState.insertAfter = isRight;
+      const cls = isRight ? 'col-drop-right' : 'col-drop-left';
+      notebookTable.querySelectorAll(`[data-c="${targetC}"]`).forEach(node => node.classList.add(cls));
+    }
+  }
+
+  function finishColMove() {
+    hideColGhost();
+    notebookTable.querySelectorAll('.col-dragging, .col-drop-left, .col-drop-right').forEach(node => {
+      node.classList.remove('col-dragging', 'col-drop-left', 'col-drop-right');
+    });
+    if (!dragState || dragState.mode !== 'col-move') return;
+    ignoreColClickUntil = Date.now() + 400;
+    const fromC = dragState.fromC;
+    let destC = dragState.toC + (dragState.insertAfter ? 1 : 0);
+    if (fromC < destC) destC--;
+    dragState = null;
+    if (destC >= 0 && destC < sheet.cols.length && destC !== fromC) {
+      const [moved] = sheet.cols.splice(fromC, 1);
+      sheet.cols.splice(destC, 0, moved);
+      selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: destC, c2: destC, mode: 'col' };
+      saveSheet();
+      renderTable();
+      showToast('열 순서를 바꿨어요');
+    }
+  }
+
+  document.addEventListener('touchmove', (e) => {
+    if (!dragState || dragState.mode !== 'col-move') return;
+    if (e.cancelable) e.preventDefault();
+    const t = e.touches[0];
+    if (t) updateColMoveTarget(t.clientX, t.clientY);
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    if (dragState && dragState.mode === 'col-move') {
+      finishColMove();
+    }
+  }, { passive: true });
+
   let cellHoldTimer = null;
   notebookTable.addEventListener('pointerdown', (e) => {
     const td = e.target.closest('td[data-r][data-c]');
@@ -1874,21 +1998,9 @@
       }
     }
     if (dragState.mode === 'col-move') {
+      if (e.pointerType === 'touch') return;
       if (e.cancelable) e.preventDefault();
-      notebookTable.querySelectorAll('.col-drop-left, .col-drop-right').forEach(node => {
-        node.classList.remove('col-drop-left', 'col-drop-right');
-      });
-      const elAt = document.elementFromPoint(e.clientX, e.clientY);
-      const targetCell = elAt ? elAt.closest('th[data-c], td[data-c]') : null;
-      if (targetCell) {
-        const targetC = Number(targetCell.dataset.c);
-        const rect = targetCell.getBoundingClientRect();
-        const isRight = e.clientX > rect.left + rect.width / 2;
-        dragState.toC = targetC;
-        dragState.insertAfter = isRight;
-        const cls = isRight ? 'col-drop-right' : 'col-drop-left';
-        notebookTable.querySelectorAll(`[data-c="${targetC}"]`).forEach(node => node.classList.add(cls));
-      }
+      updateColMoveTarget(e.clientX, e.clientY);
       return;
     }
     const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -1922,26 +2034,12 @@
     }
   }, { passive: false });
 
-  document.addEventListener('pointerup', () => {
+  document.addEventListener('pointerup', (e) => {
     clearTimeout(cellHoldTimer);
     cellHoldTimer = null;
     paperScroll.style.touchAction = 'pan-x pan-y';
-    notebookTable.querySelectorAll('.col-dragging, .col-drop-left, .col-drop-right').forEach(node => {
-      node.classList.remove('col-dragging', 'col-drop-left', 'col-drop-right');
-    });
     if (dragState && dragState.mode === 'col-move') {
-      const fromC = dragState.fromC;
-      let destC = dragState.toC + (dragState.insertAfter ? 1 : 0);
-      if (fromC < destC) destC--;
-      dragState = null;
-      if (destC >= 0 && destC < sheet.cols.length && destC !== fromC) {
-        const [moved] = sheet.cols.splice(fromC, 1);
-        sheet.cols.splice(destC, 0, moved);
-        selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: destC, c2: destC, mode: 'col' };
-        saveSheet();
-        renderTable();
-        showToast('열 순서를 바꿨어요');
-      }
+      if (e.pointerType !== 'touch') finishColMove();
       return;
     }
     if (dragState && dragState.didDrag) {
@@ -1950,13 +2048,15 @@
       dragState = null;
     }
   });
-  document.addEventListener('pointercancel', () => {
+  document.addEventListener('pointercancel', (e) => {
     clearTimeout(cellHoldTimer);
     cellHoldTimer = null;
     paperScroll.style.touchAction = 'pan-x pan-y';
-    notebookTable.querySelectorAll('.col-dragging, .col-drop-left, .col-drop-right').forEach(node => {
-      node.classList.remove('col-dragging', 'col-drop-left', 'col-drop-right');
-    });
+    if (dragState && dragState.mode === 'col-move') {
+      if (e.pointerType === 'touch') return;
+      finishColMove();
+      return;
+    }
     dragState = null;
   });
 
