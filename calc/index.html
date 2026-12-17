@@ -2999,7 +2999,23 @@
     importBackupInputEl.click();
   });
 
-  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+  function bufToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+  function base64ToBuf(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  document.getElementById('exportBackupBtn').addEventListener('click', async () => {
     const allSheets = {};
     const trashList = Array.isArray(meta.trash) ? meta.trash : [];
     [...meta.sheets, ...trashList].forEach(s => {
@@ -3010,7 +3026,14 @@
         allSheets[s.id] = defaultSheet();
       }
     });
-    const payload = { version: 1, exportedAt: new Date().toISOString(), meta, sheets: allSheets };
+    let customFont = null;
+    try {
+      const rec = await loadCustomFontFromDB();
+      if (rec && rec.buf) {
+        customFont = { name: rec.name, base64: bufToBase64(rec.buf) };
+      }
+    } catch {}
+    const payload = { version: 2, exportedAt: new Date().toISOString(), meta, sheets: allSheets, customFont };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3032,7 +3055,7 @@
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const data = JSON.parse(String(reader.result));
         if (!data || !data.meta || !Array.isArray(data.meta.sheets) || !data.sheets) {
@@ -3040,12 +3063,21 @@
           return;
         }
         meta = data.meta;
+        if (!Array.isArray(meta.trash)) meta.trash = [];
+        if (data.customFont && data.customFont.base64) {
+          try {
+            const buf = base64ToBuf(data.customFont.base64);
+            await registerCustomFont(data.customFont.name || '커스텀 폰트', buf);
+            await saveCustomFontToDB(data.customFont.name || '커스텀 폰트', buf);
+          } catch {}
+        }
         saveMeta();
         Object.keys(data.sheets).forEach(sid => {
           localStorage.setItem(SHEET_PREFIX + sid, JSON.stringify(data.sheets[sid]));
         });
         loadSheet(meta.activeId);
         renderTable();
+        renderSheetsList();
         closeAllModals();
         showToast('백업을 불러왔어요');
       } catch (err) {
