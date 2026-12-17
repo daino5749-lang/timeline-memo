@@ -163,8 +163,7 @@
     min-height: 0;
     overflow: auto;
     position: relative;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y;
+    touch-action: none;
     background: var(--paper);
   }
   .paper-scroll::-webkit-scrollbar {
@@ -2380,7 +2379,38 @@
   }
 
   document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length >= 2) return;
     if (!dragState) return;
+    if (dragState.mode === 'cell-pending') {
+      const t = e.touches[0];
+      if (!t) return;
+      if (Math.hypot(t.clientX - dragState.startX, t.clientY - dragState.startY) > 6) {
+        clearTimeout(cellHoldTimer);
+        cellHoldTimer = null;
+        dragState.mode = 'cell';
+        dragState.didDrag = true;
+        selRange = { r1: dragState.startR, r2: dragState.startR, c1: dragState.startC, c2: dragState.startC, mode: 'cell' };
+        applySelectionUI();
+      } else {
+        return;
+      }
+    }
+    if (dragState.mode === 'cell-move-pending') {
+      const t = e.touches[0];
+      if (!t) return;
+      if (Math.hypot(t.clientX - dragState.startX, t.clientY - dragState.startY) > 6) {
+        clearTimeout(cellHoldTimer);
+        cellHoldTimer = null;
+        dragState.mode = 'cell';
+        dragState.startR = dragState.anchorR;
+        dragState.startC = dragState.anchorC;
+        dragState.didDrag = true;
+        selRange = { r1: dragState.anchorR, r2: dragState.anchorR, c1: dragState.anchorC, c2: dragState.anchorC, mode: 'cell' };
+        applySelectionUI();
+      } else {
+        return;
+      }
+    }
     if (dragState.mode === 'col-move' || dragState.mode === 'row-move' || dragState.mode === 'cell' || dragState.mode === 'cell-move') {
       if (e.cancelable) e.preventDefault();
       const t = e.touches[0];
@@ -2402,7 +2432,6 @@
   document.addEventListener('touchend', () => {
     clearTimeout(cellHoldTimer);
     cellHoldTimer = null;
-    paperScroll.style.touchAction = 'pan-x pan-y';
     if (dragState && dragState.mode === 'col-move') {
       finishColMove();
     } else if (dragState && dragState.mode === 'row-move') {
@@ -2411,24 +2440,56 @@
       finishCellMove();
     } else if (dragState && dragState.mode === 'cell') {
       setTimeout(() => { dragState = null; }, 50);
+    } else {
+      dragState = null;
     }
   }, { passive: true });
   document.addEventListener('touchcancel', () => {
     clearTimeout(cellHoldTimer);
     cellHoldTimer = null;
-    paperScroll.style.touchAction = 'pan-x pan-y';
     if (dragState && dragState.mode === 'col-move') {
       finishColMove();
     } else if (dragState && dragState.mode === 'row-move') {
       finishRowMove();
     } else if (dragState && dragState.mode === 'cell-move') {
       finishCellMove();
+    } else {
+      dragState = null;
     }
   }, { passive: true });
 
   let cellHoldTimer = null;
+  notebookTable.addEventListener('touchstart', (e) => {
+    if (moveMode || e.touches.length >= 2) return;
+    if (e.target.closest('.sel-handle') || e.target.closest('input') || e.target.closest('.op-btn') || e.target.closest('.del-row-btn')) return;
+    const td = e.target.closest('td[data-r][data-c]');
+    if (!td) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const r = Number(td.dataset.r);
+    const c = Number(td.dataset.c);
+    const startX = t.clientX;
+    const startY = t.clientY;
+    const curSel = normSel(selRange);
+    const inCurSel = curSel && r >= curSel.r1 && r <= curSel.r2 && c >= curSel.c1 && c <= curSel.c2;
+
+    if (inCurSel) {
+      dragState = { mode: 'cell-move-pending', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, startX, startY, didDrag: false };
+      clearTimeout(cellHoldTimer);
+      cellHoldTimer = setTimeout(() => {
+        if (!dragState || dragState.mode !== 'cell-move-pending') return;
+        const cnt = (curSel.r2 - curSel.r1 + 1) * (curSel.c2 - curSel.c1 + 1);
+        dragState = { mode: 'cell-move', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, destR1: curSel.r1, destC1: curSel.c1, didDrag: true };
+        showColGhost(cnt > 1 ? `${cnt}칸 이동` : '1칸 이동', startX, startY);
+        if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+      }, 220);
+    } else {
+      dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
+    }
+  }, { passive: true });
+
   notebookTable.addEventListener('pointerdown', (e) => {
-    if (moveMode) return;
+    if (e.pointerType === 'touch' || moveMode) return;
     if (e.target.closest('.sel-handle')) return;
     const td = e.target.closest('td[data-r][data-c]');
     if (!td) return;
@@ -2439,28 +2500,10 @@
     const curSel = normSel(selRange);
     const inCurSel = curSel && r >= curSel.r1 && r <= curSel.r2 && c >= curSel.c1 && c <= curSel.c2;
 
-    if (e.pointerType === 'mouse') {
-      if (inCurSel) {
-        dragState = { mode: 'cell-move-pending', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, startX, startY, didDrag: false };
-      } else {
-        dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
-      }
+    if (inCurSel) {
+      dragState = { mode: 'cell-move-pending', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, startX, startY, didDrag: false };
     } else {
-      clearTimeout(cellHoldTimer);
-      cellHoldTimer = setTimeout(() => {
-        paperScroll.style.touchAction = 'none';
-        if (inCurSel) {
-          const cnt = (curSel.r2 - curSel.r1 + 1) * (curSel.c2 - curSel.c1 + 1);
-          dragState = { mode: 'cell-move', r1: curSel.r1, r2: curSel.r2, c1: curSel.c1, c2: curSel.c2, anchorR: r, anchorC: c, destR1: curSel.r1, destC1: curSel.c1, didDrag: true };
-          showColGhost(cnt > 1 ? `${cnt}칸 이동` : '1칸 이동', startX, startY);
-        } else {
-          dragState = { mode: 'cell', startR: r, startC: c, didDrag: true };
-          selRange = { r1: r, r2: r, c1: c, c2: c, mode: 'cell' };
-          applySelectionUI();
-        }
-        if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
-        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      }, 200);
+      dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
     }
   });
 
@@ -3478,6 +3521,9 @@
   let twoFingerPrevY = 0;
   paperScroll.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
+      clearTimeout(cellHoldTimer);
+      cellHoldTimer = null;
+      dragState = null;
       ptrPulling = false;
       ptrIndicator.style.height = '0px';
       pinchDist = Math.hypot(
@@ -3490,7 +3536,7 @@
       pinchTarget = pinchStartZoom;
       notebookTable.style.transformOrigin = 'top left';
       notebookTable.style.willChange = 'transform';
-    } else if (!moveMode && e.touches.length === 1 && paperScroll.scrollTop <= 2) {
+    } else if (!moveMode && e.touches.length === 1 && paperScroll.scrollTop <= 2 && !e.target.closest('td[data-r][data-c]')) {
       ptrStartY = e.touches[0].clientY;
       ptrPulling = true;
       ptrReady = false;
