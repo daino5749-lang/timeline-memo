@@ -63,12 +63,11 @@
     height: 100%;
     height: 100dvh;
     width: 100%;
-    max-width: 720px;
+    max-width: 900px;
     margin: 0 auto;
     background: var(--paper);
   }
 
-  /* Views */
   .view {
     display: none;
     flex-direction: column;
@@ -82,20 +81,20 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 54px;
-    padding: 0 14px;
+    height: 52px;
+    padding: 0 12px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--line);
     flex-shrink: 0;
-    gap: 8px;
+    gap: 6px;
   }
 
   .back-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border: none;
     background: transparent;
     color: var(--theme);
@@ -104,6 +103,7 @@
     cursor: pointer;
     padding: 0;
     border-radius: 10px;
+    flex-shrink: 0;
   }
   .back-btn:active { background: var(--theme-soft); }
 
@@ -113,7 +113,7 @@
     border: none;
     background: transparent;
     color: var(--theme);
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     text-align: center;
     white-space: nowrap;
@@ -125,161 +125,184 @@
   }
   .title-btn:active { background: var(--theme-soft); }
 
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .hdr-chip-btn {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--theme);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .hdr-chip-btn:active { transform: scale(0.95); }
+
   .color-circle-btn {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.7);
+    border: 2px solid rgba(255,255,255,0.75);
     box-shadow: 0 0 0 1px var(--line);
     background: var(--theme);
     cursor: pointer;
     flex-shrink: 0;
-    margin-right: 4px;
   }
 
-  /* Column Subheader */
-  .col-subheader {
-    display: flex;
-    align-items: center;
-    height: 30px;
-    padding: 0 16px 0 42px;
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 600;
-    position: relative;
-    flex-shrink: 0;
-  }
-  .col-subheader::before,
-  .col-subheader::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--margin-line);
-    pointer-events: none;
-  }
-  .col-subheader::before { left: 26px; }
-  .col-subheader::after { left: 30px; }
-
-  .col-subheader .lbl-memo { flex: 1; }
-  .col-subheader .lbl-num { text-align: right; }
-
-  /* Rows List (Notebook Paper) */
+  /* Scrollable Notebook Table */
   .paper-scroll {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: auto;
     position: relative;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     background: var(--paper);
   }
 
-  .paper-lines {
+  .notebook-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    min-width: 100%;
     position: relative;
-    min-height: 100%;
-    padding-bottom: 24px;
   }
-  .paper-lines::before,
-  .paper-lines::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--margin-line);
-    pointer-events: none;
-    z-index: 1;
-  }
-  .paper-lines::before { left: 26px; }
-  .paper-lines::after { left: 30px; }
 
-  .calc-row {
-    display: flex;
-    align-items: center;
-    height: 54px;
-    padding: 0 12px 0 38px;
+  .notebook-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: 34px;
+    background: var(--paper);
     border-bottom: 1px solid var(--line);
-    position: relative;
+    border-right: 1px solid var(--line);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 10px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .notebook-table thead th:hover {
+    color: var(--theme);
+  }
+  .notebook-table thead th.gutter-hdr {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+    cursor: default;
+    border-right: 1px solid var(--margin-line);
+    box-shadow: inset -4px 0 0 0 var(--paper), inset -5px 0 0 0 var(--margin-line);
+  }
+  .notebook-table thead th.op-hdr {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    text-align: center;
+    cursor: default;
+  }
+  .notebook-table thead th.del-hdr {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+    cursor: default;
+    border-right: none;
+  }
+  .notebook-table thead th.add-col-hdr {
+    width: 46px;
+    min-width: 46px;
+    padding: 0;
+    text-align: center;
+    color: var(--theme);
+    font-size: 15px;
+    font-weight: 700;
+    border-right: none;
+  }
+
+  .notebook-table tbody td {
+    height: var(--row-h, 52px);
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    padding: 0;
+    vertical-align: middle;
     background: transparent;
   }
+  .notebook-table tbody td.gutter-cell {
+    width: 32px;
+    min-width: 32px;
+    border-right: 1px solid var(--margin-line);
+    box-shadow: inset -4px 0 0 0 var(--paper), inset -5px 0 0 0 var(--margin-line);
+  }
+  .notebook-table tbody td.op-cell {
+    width: 44px;
+    min-width: 44px;
+    text-align: center;
+  }
+  .notebook-table tbody td.del-cell {
+    width: 38px;
+    min-width: 38px;
+    text-align: center;
+    border-right: none;
+  }
 
-  .memo-input {
-    flex: 1.05;
-    min-width: 0;
+  .cell-input {
+    width: 100%;
     height: 100%;
     border: none;
     outline: none;
     background: transparent;
     color: var(--text);
     font-family: 'Pretendard', sans-serif;
-    font-size: 16px;
-    padding: 0 8px 0 4px;
+    font-size: var(--cell-fs, 15px);
+    padding: 0 10px;
   }
-  .memo-input::placeholder { color: var(--text-muted); opacity: 0.45; }
-
-  .op-wrap {
-    width: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border-left: 1px solid var(--line);
-    height: 100%;
+  .cell-input::placeholder { color: var(--text-muted); opacity: 0.4; }
+  .cell-input.num {
+    font-family: 'JetBrains Mono', 'Pretendard', monospace;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: right;
   }
 
   .op-btn {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: none;
     background: var(--theme-soft);
     color: var(--theme);
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     line-height: 1;
-    transition: transform 0.1s ease;
   }
   .op-btn:active { transform: scale(0.9); }
-
-  .num-input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: var(--text);
-    font-family: 'JetBrains Mono', 'Pretendard', monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 17px;
-    font-weight: 700;
-    text-align: right;
-    padding: 0 4px;
-  }
-  .num-input::placeholder { color: var(--text-muted); opacity: 0.35; font-weight: 500; }
 
   .del-row-btn {
     width: 26px;
     height: 26px;
-    margin-left: 6px;
     border-radius: 50%;
     border: none;
     background: transparent;
     color: var(--text-muted);
-    font-size: 15px;
+    font-size: 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     opacity: 0.55;
-    flex-shrink: 0;
   }
   .del-row-btn:active {
     opacity: 1;
@@ -290,18 +313,17 @@
   .add-row-bar {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 14px 16px 14px 38px;
+    gap: 8px;
+    padding: 14px 16px 20px 42px;
   }
 
   .add-row-btn {
-    padding: 9px 18px;
+    padding: 8px 16px;
     border-radius: 999px;
     border: 1px dashed var(--theme);
     background: var(--theme-soft);
     color: var(--theme);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -312,8 +334,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
     background: var(--theme);
     color: var(--theme-text);
     flex-shrink: 0;
@@ -322,9 +344,10 @@
   .total-left {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 17px;
+    gap: 8px;
+    font-size: 16px;
     font-weight: 700;
+    flex-shrink: 0;
   }
   .won-pill {
     padding: 3px 8px;
@@ -336,22 +359,31 @@
     font-weight: 700;
     cursor: pointer;
   }
-  .total-right {
+  .total-sums {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+  }
+  .total-sums::-webkit-scrollbar { display: none; }
+  .sum-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .sum-lbl {
+    font-size: 11px;
+    opacity: 0.85;
+    font-weight: 600;
+  }
+  .sum-val {
     font-family: 'JetBrains Mono', 'Pretendard', monospace;
     font-variant-numeric: tabular-nums;
-  }
-  .total-eq {
     font-size: 20px;
-    font-weight: 600;
-    opacity: 0.9;
-  }
-  .total-val {
-    font-size: 24px;
     font-weight: 800;
-    letter-spacing: -0.3px;
   }
 
   /* Floating Operator Picker */
@@ -371,8 +403,6 @@
     align-items: center;
     gap: 14px;
     padding: 14px 18px;
-    border-radius: 999px;
-    background: transparent;
   }
   .op-choice {
     width: 58px;
@@ -388,7 +418,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.12s ease;
   }
   .op-choice:active { transform: scale(0.92); }
   .op-choice.active {
@@ -416,17 +445,13 @@
     cursor: pointer;
     gap: 12px;
   }
-  .sheet-card:active { transform: scale(0.99); }
   .sheet-card-dot {
     width: 12px;
     height: 12px;
     border-radius: 50%;
     flex-shrink: 0;
   }
-  .sheet-card-info {
-    flex: 1;
-    min-width: 0;
-  }
+  .sheet-card-info { flex: 1; min-width: 0; }
   .sheet-card-title {
     font-size: 16px;
     font-weight: 700;
@@ -435,10 +460,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .sheet-card-sub {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
+  .sheet-card-sub { font-size: 12px; color: var(--text-muted); }
   .sheet-card-total {
     font-family: 'JetBrains Mono', 'Pretendard', monospace;
     font-variant-numeric: tabular-nums;
@@ -489,11 +511,7 @@
     padding: 18px;
     box-shadow: var(--shadow);
   }
-  .modal-title {
-    margin: 0 0 14px;
-    font-size: 16px;
-    font-weight: 700;
-  }
+  .modal-title { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
   .modal-input {
     width: 100%;
     height: 42px;
@@ -507,11 +525,7 @@
     margin-bottom: 12px;
   }
   .modal-input:focus { border-color: var(--theme); }
-  .modal-row {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-  }
+  .modal-row { display: flex; gap: 8px; justify-content: flex-end; }
   .m-btn {
     height: 38px;
     padding: 0 16px;
@@ -523,23 +537,32 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .m-btn.primary {
-    background: var(--theme);
-    color: var(--theme-text);
-    border: none;
-  }
-  .m-btn.danger {
-    background: var(--danger);
-    color: #fff;
-    border: none;
-  }
+  .m-btn.primary { background: var(--theme); color: var(--theme-text); border: none; }
+  .m-btn.danger { background: var(--danger); color: #fff; border: none; }
 
-  .theme-dots {
+  .seg-row {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     margin-bottom: 14px;
   }
+  .seg-btn {
+    flex: 1;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--theme-soft);
+    color: var(--theme);
+    border-color: var(--theme);
+  }
+
+  .theme-dots { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
   .theme-dot {
     width: 34px;
     height: 34px;
@@ -547,18 +570,10 @@
     border: 2px solid rgba(255,255,255,0.8);
     box-shadow: 0 0 0 1px var(--line);
     cursor: pointer;
-    position: relative;
   }
-  .theme-dot.active {
-    box-shadow: 0 0 0 2.5px var(--text);
-  }
+  .theme-dot.active { box-shadow: 0 0 0 2.5px var(--text); }
 
-  .hex-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
+  .hex-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .native-color {
     width: 40px;
     height: 40px;
@@ -572,7 +587,7 @@
   .toast {
     position: fixed;
     left: 50%;
-    bottom: calc(82px + env(safe-area-inset-bottom));
+    bottom: calc(80px + env(safe-area-inset-bottom));
     transform: translateX(-50%) translateY(8px);
     background: var(--text);
     color: var(--paper);
@@ -586,46 +601,42 @@
     z-index: 50;
     white-space: nowrap;
   }
-  .toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
 <div class="app">
-  <!-- Sheet Detail View -->
+  <!-- Detail View -->
   <div class="view active" id="detailView">
     <header class="header">
       <button class="back-btn" id="toListBtn" title="시트 목록">‹</button>
-      <button class="title-btn" id="sheetTitleBtn" title="제목 바꾸기">계산 1</button>
-      <button class="color-circle-btn" id="openThemeBtn" title="테마 색상"></button>
+      <button class="title-btn" id="sheetTitleBtn" title="제목 바꾸기">생활비 계산</button>
+      <div class="header-right">
+        <button class="hdr-chip-btn" id="addColHeaderBtn" title="열 추가">+ 열</button>
+        <button class="color-circle-btn" id="openThemeBtn" title="테마 색상"></button>
+      </div>
     </header>
-    <div class="col-subheader">
-      <span class="lbl-memo">memo</span>
-      <span class="lbl-num">number</span>
-    </div>
     <div class="paper-scroll" id="paperScroll">
-      <div class="paper-lines" id="rowsContainer"></div>
+      <table class="notebook-table" id="notebookTable"></table>
+      <div class="add-row-bar">
+        <button class="add-row-btn" id="addRowBtn">+ 행 추가</button>
+      </div>
     </div>
     <footer class="total-bar">
       <div class="total-left">
         <span>Total</span>
         <button class="won-pill" id="wonBtn">₩</button>
       </div>
-      <div class="total-right">
-        <span class="total-eq">=</span>
-        <span class="total-val" id="totalVal">0</span>
-      </div>
+      <div class="total-sums" id="totalSums"></div>
     </footer>
   </div>
 
   <!-- Sheets List View -->
   <div class="view" id="listView">
     <header class="header">
-      <span style="width:36px;"></span>
+      <span style="width:34px;"></span>
       <span class="title-btn" style="cursor:default;">계산 시트 목록</span>
-      <span style="width:30px;"></span>
+      <span style="width:34px;"></span>
     </header>
     <div class="list-scroll" id="sheetsList"></div>
     <button class="new-sheet-fab" id="newSheetBtn">+ 새 시트 만들기</button>
@@ -653,6 +664,22 @@
     </div>
   </div>
 
+  <div class="modal-card" id="colModal" style="display:none;">
+    <h3 class="modal-title" id="colModalTitle">열 설정</h3>
+    <input type="text" class="modal-input" id="colNameInput" placeholder="열 이름 (예: 항목, 금액, 비고)">
+    <div class="seg-row">
+      <button class="seg-btn" id="colTypeText">글자 열</button>
+      <button class="seg-btn" id="colTypeNum">숫자(계산) 열</button>
+    </div>
+    <div class="modal-row" style="justify-content:space-between;">
+      <button class="m-btn danger" id="colDeleteBtn">열 삭제</button>
+      <div style="display:flex; gap:8px;">
+        <button class="m-btn" id="colCancelBtn">취소</button>
+        <button class="m-btn primary" id="colSaveBtn">저장</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-card" id="themeModal" style="display:none;">
     <h3 class="modal-title">테마 색상 선택</h3>
     <div class="theme-dots" id="themeDots"></div>
@@ -668,7 +695,7 @@
   </div>
 
   <div class="modal-card" id="confirmModal" style="display:none;">
-    <h3 class="modal-title" id="confirmTitle">확인</h3>
+    <h3 class="modal-title">확인</h3>
     <p id="confirmMsg" style="margin:0 0 14px; font-size:14px;"></p>
     <div class="modal-row">
       <button class="m-btn" id="confirmCancelBtn">취소</button>
@@ -681,8 +708,8 @@
 
 <script>
 (function() {
-  const META_KEY = 'memocalc_meta_v1';
-  const SHEET_PREFIX = 'memocalc_sheet_v1_';
+  const META_KEY = 'memocalc_custom_meta_v1';
+  const SHEET_PREFIX = 'memocalc_custom_sheet_v1_';
 
   const PRESET_THEMES = [
     '#E06C88', '#0F7B96', '#4A7C59', '#6B5B95', '#D97757', '#3B6FD8', '#52525B'
@@ -692,18 +719,30 @@
     sheets: [{ id: 's1', name: '생활비 계산', color: '#E06C88' }],
     activeId: 's1',
     showWon: false,
+    zoom: 100,
     customColors: []
   };
 
-  let rows = [
-    { memo: '', op: '+', num: '' },
-    { memo: '', op: '+', num: '' },
-    { memo: '', op: '+', num: '' },
-    { memo: '', op: '+', num: '' },
-    { memo: '', op: '+', num: '' }
-  ];
+  function defaultSheet() {
+    return {
+      cols: [
+        { id: 'c1', name: 'memo', type: 'text', width: 150 },
+        { id: 'c2', name: 'number', type: 'number', width: 140 }
+      ],
+      rows: [
+        { op: '+', vals: { c1: '', c2: '' } },
+        { op: '+', vals: { c1: '', c2: '' } },
+        { op: '+', vals: { c1: '', c2: '' } },
+        { op: '+', vals: { c1: '', c2: '' } },
+        { op: '+', vals: { c1: '', c2: '' } }
+      ]
+    };
+  }
 
+  let sheet = defaultSheet();
   let activeOpRowIdx = null;
+  let editingColIdx = null;
+  let editingColType = 'text';
   let confirmCallback = null;
   let toastTimer = null;
 
@@ -711,11 +750,13 @@
   const listView = document.getElementById('listView');
   const toListBtn = document.getElementById('toListBtn');
   const sheetTitleBtn = document.getElementById('sheetTitleBtn');
+  const addColHeaderBtn = document.getElementById('addColHeaderBtn');
   const openThemeBtn = document.getElementById('openThemeBtn');
-  const rowsContainer = document.getElementById('rowsContainer');
   const paperScroll = document.getElementById('paperScroll');
+  const notebookTable = document.getElementById('notebookTable');
+  const addRowBtn = document.getElementById('addRowBtn');
   const wonBtn = document.getElementById('wonBtn');
-  const totalValEl = document.getElementById('totalVal');
+  const totalSums = document.getElementById('totalSums');
   const sheetsList = document.getElementById('sheetsList');
   const newSheetBtn = document.getElementById('newSheetBtn');
   const opOverlay = document.getElementById('opOverlay');
@@ -723,6 +764,12 @@
   const modalBackdrop = document.getElementById('modalBackdrop');
   const renameModal = document.getElementById('renameModal');
   const renameInput = document.getElementById('renameInput');
+  const colModal = document.getElementById('colModal');
+  const colModalTitle = document.getElementById('colModalTitle');
+  const colNameInput = document.getElementById('colNameInput');
+  const colTypeText = document.getElementById('colTypeText');
+  const colTypeNum = document.getElementById('colTypeNum');
+  const colDeleteBtn = document.getElementById('colDeleteBtn');
   const themeModal = document.getElementById('themeModal');
   const themeDots = document.getElementById('themeDots');
   const nativeColor = document.getElementById('nativeColor');
@@ -780,23 +827,17 @@
       const raw = localStorage.getItem(SHEET_PREFIX + id);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          rows = parsed;
+        if (parsed && Array.isArray(parsed.cols) && Array.isArray(parsed.rows)) {
+          sheet = parsed;
           return;
         }
       }
     } catch (e) {}
-    rows = [
-      { memo: '', op: '+', num: '' },
-      { memo: '', op: '+', num: '' },
-      { memo: '', op: '+', num: '' },
-      { memo: '', op: '+', num: '' },
-      { memo: '', op: '+', num: '' }
-    ];
+    sheet = defaultSheet();
   }
 
   function saveSheet() {
-    try { localStorage.setItem(SHEET_PREFIX + meta.activeId, JSON.stringify(rows)); } catch (e) {}
+    try { localStorage.setItem(SHEET_PREFIX + meta.activeId, JSON.stringify(sheet)); } catch (e) {}
   }
 
   function opSymbol(op) {
@@ -820,143 +861,215 @@
     return meta.showWon ? '₩ ' + str : str;
   }
 
-  function computeTotal(rowList) {
+  function computeColTotal(sObj, colId, useOp) {
     let acc = 0;
     let started = false;
-    for (const r of rowList) {
-      const n = parseNum(r.num);
+    for (const r of sObj.rows) {
+      const n = parseNum(r.vals[colId]);
       if (n === null) continue;
-      if (!started) {
-        acc = r.op === '-' ? -n : n;
-        started = true;
+      if (!useOp) {
+        acc += n;
       } else {
-        if (r.op === '+') acc += n;
-        else if (r.op === '-') acc -= n;
-        else if (r.op === '*') acc *= n;
-        else if (r.op === '/') acc = n === 0 ? acc : acc / n;
+        if (!started) {
+          acc = r.op === '-' ? -n : n;
+          started = true;
+        } else {
+          if (r.op === '+') acc += n;
+          else if (r.op === '-') acc -= n;
+          else if (r.op === '*') acc *= n;
+          else if (r.op === '/') acc = n === 0 ? acc : acc / n;
+        }
       }
     }
     return acc;
   }
 
-  function getActiveSheet() {
+  function getActiveMeta() {
     return meta.sheets.find(s => s.id === meta.activeId) || meta.sheets[0];
   }
 
-  function updateTotal() {
-    const total = computeTotal(rows);
-    totalValEl.textContent = formatNum(total);
+  function updateTotalBar() {
+    const numCols = sheet.cols.filter(c => c.type === 'number');
+    totalSums.innerHTML = '';
+    if (numCols.length === 0) {
+      const item = document.createElement('div');
+      item.className = 'sum-item';
+      item.innerHTML = `<span class="sum-val">0</span>`;
+      totalSums.appendChild(item);
+    } else {
+      numCols.forEach((col, i) => {
+        const val = computeColTotal(sheet, col.id, i === 0);
+        const item = document.createElement('div');
+        item.className = 'sum-item';
+        if (numCols.length > 1) {
+          const lbl = document.createElement('span');
+          lbl.className = 'sum-lbl';
+          lbl.textContent = col.name;
+          item.appendChild(lbl);
+        }
+        const eq = document.createElement('span');
+        eq.style.opacity = '0.85';
+        eq.textContent = '=';
+        const v = document.createElement('span');
+        v.className = 'sum-val';
+        v.textContent = formatNum(val);
+        item.appendChild(eq);
+        item.appendChild(v);
+        totalSums.appendChild(item);
+      });
+    }
     wonBtn.style.opacity = meta.showWon ? '1' : '0.7';
   }
 
-  function renderRows() {
-    const sheet = getActiveSheet();
-    sheetTitleBtn.textContent = sheet.name;
-    applyThemeColor(sheet.color || '#E06C88');
+  function applyZoomVars() {
+    const z = Math.min(160, Math.max(55, meta.zoom || 100));
+    meta.zoom = z;
+    document.documentElement.style.setProperty('--row-h', Math.max(32, Math.round(52 * z / 100)) + 'px');
+    document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(15 * z / 100)) + 'px');
+  }
 
-    rowsContainer.innerHTML = '';
-    rows.forEach((row, idx) => {
-      const el = document.createElement('div');
-      el.className = 'calc-row';
+  function renderTable() {
+    applyZoomVars();
+    const sMeta = getActiveMeta();
+    sheetTitleBtn.textContent = sMeta.name;
+    applyThemeColor(sMeta.color || '#E06C88');
 
-      const memoIn = document.createElement('input');
-      memoIn.type = 'text';
-      memoIn.className = 'memo-input';
-      memoIn.placeholder = idx === 0 ? '예: 월세' : '항목 입력';
-      memoIn.value = row.memo || '';
-      memoIn.addEventListener('input', () => {
-        rows[idx].memo = memoIn.value;
-        saveSheet();
+    const z = meta.zoom || 100;
+    const firstNumIdx = sheet.cols.findIndex(c => c.type === 'number');
+
+    notebookTable.innerHTML = '';
+
+    // Thead
+    const thead = document.createElement('thead');
+    const hRow = document.createElement('tr');
+
+    const gHdr = document.createElement('th');
+    gHdr.className = 'gutter-hdr';
+    hRow.appendChild(gHdr);
+
+    sheet.cols.forEach((col, cIdx) => {
+      if (cIdx === firstNumIdx) {
+        const opHdr = document.createElement('th');
+        opHdr.className = 'op-hdr';
+        opHdr.textContent = '±';
+        hRow.appendChild(opHdr);
+      }
+      const th = document.createElement('th');
+      const w = Math.round((col.width || 140) * z / 100);
+      th.style.width = w + 'px';
+      th.style.minWidth = w + 'px';
+      if (col.type === 'number') th.style.textAlign = 'right';
+      else th.style.textAlign = 'left';
+      th.textContent = col.name + ' ✎';
+      th.title = '눌러서 열 이름/종류 수정';
+      th.addEventListener('click', () => openColModal(cIdx));
+      hRow.appendChild(th);
+    });
+
+    const delHdr = document.createElement('th');
+    delHdr.className = 'del-hdr';
+    hRow.appendChild(delHdr);
+
+    thead.appendChild(hRow);
+    notebookTable.appendChild(thead);
+
+    // Tbody
+    const tbody = document.createElement('tbody');
+    sheet.rows.forEach((row, rIdx) => {
+      const tr = document.createElement('tr');
+
+      const gCell = document.createElement('td');
+      gCell.className = 'gutter-cell';
+      tr.appendChild(gCell);
+
+      sheet.cols.forEach((col, cIdx) => {
+        if (cIdx === firstNumIdx) {
+          const opTd = document.createElement('td');
+          opTd.className = 'op-cell';
+          const opBtn = document.createElement('button');
+          opBtn.className = 'op-btn';
+          opBtn.textContent = opSymbol(row.op);
+          opBtn.addEventListener('click', () => {
+            activeOpRowIdx = rIdx;
+            opOverlay.querySelectorAll('.op-choice').forEach(btn => {
+              btn.classList.toggle('active', btn.dataset.op === row.op);
+            });
+            opOverlay.classList.add('open');
+          });
+          opTd.appendChild(opBtn);
+          tr.appendChild(opTd);
+        }
+
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
+
+        if (col.type === 'number') {
+          inp.inputMode = 'decimal';
+          inp.placeholder = '0';
+          const parsed = parseNum(row.vals[col.id]);
+          inp.value = parsed !== null ? parsed.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
+          inp.addEventListener('focus', () => {
+            const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
+            inp.value = raw !== null ? String(raw) : '';
+          });
+          inp.addEventListener('input', () => {
+            sheet.rows[rIdx].vals[col.id] = inp.value.replace(/[^0-9.\-]/g, '');
+            saveSheet();
+            updateTotalBar();
+          });
+          inp.addEventListener('blur', () => {
+            const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
+            inp.value = raw !== null ? raw.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
+          });
+        } else {
+          inp.placeholder = rIdx === 0 && cIdx === 0 ? '예: 월세' : '';
+          inp.value = row.vals[col.id] || '';
+          inp.addEventListener('input', () => {
+            sheet.rows[rIdx].vals[col.id] = inp.value;
+            saveSheet();
+          });
+        }
+
+        td.appendChild(inp);
+        tr.appendChild(td);
       });
 
-      const opWrap = document.createElement('div');
-      opWrap.className = 'op-wrap';
-      const opBtn = document.createElement('button');
-      opBtn.className = 'op-btn';
-      opBtn.textContent = opSymbol(row.op);
-      opBtn.addEventListener('click', () => {
-        activeOpRowIdx = idx;
-        opOverlay.querySelectorAll('.op-choice').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.op === rows[idx].op);
-        });
-        opOverlay.classList.add('open');
-      });
-      opWrap.appendChild(opBtn);
-
-      const numIn = document.createElement('input');
-      numIn.type = 'text';
-      numIn.inputMode = 'decimal';
-      numIn.className = 'num-input';
-      numIn.placeholder = '0';
-      const parsed = parseNum(row.num);
-      numIn.value = parsed !== null ? parsed.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
-      numIn.addEventListener('focus', () => {
-        const raw = parseNum(rows[idx].num);
-        numIn.value = raw !== null ? String(raw) : '';
-      });
-      numIn.addEventListener('input', () => {
-        const cleaned = numIn.value.replace(/[^0-9.\-]/g, '');
-        rows[idx].num = cleaned;
-        saveSheet();
-        updateTotal();
-      });
-      numIn.addEventListener('blur', () => {
-        const raw = parseNum(rows[idx].num);
-        numIn.value = raw !== null ? raw.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
-      });
-
+      const delTd = document.createElement('td');
+      delTd.className = 'del-cell';
       const delBtn = document.createElement('button');
       delBtn.className = 'del-row-btn';
       delBtn.textContent = '✕';
-      delBtn.title = '행 삭제';
       delBtn.addEventListener('click', () => {
-        if (rows.length <= 1) {
-          rows[0] = { memo: '', op: '+', num: '' };
+        if (sheet.rows.length <= 1) {
+          sheet.rows[0] = { op: '+', vals: {} };
         } else {
-          rows.splice(idx, 1);
+          sheet.rows.splice(rIdx, 1);
         }
         saveSheet();
-        renderRows();
-        updateTotal();
+        renderTable();
       });
+      delTd.appendChild(delBtn);
+      tr.appendChild(delTd);
 
-      el.appendChild(memoIn);
-      el.appendChild(opWrap);
-      el.appendChild(numIn);
-      el.appendChild(delBtn);
-      rowsContainer.appendChild(el);
+      tbody.appendChild(tr);
     });
 
-    const addBar = document.createElement('div');
-    addBar.className = 'add-row-bar';
-    const addBtn = document.createElement('button');
-    addBtn.className = 'add-row-btn';
-    addBtn.textContent = '+ 행 추가';
-    addBtn.addEventListener('click', () => {
-      rows.push({ memo: '', op: '+', num: '' });
-      saveSheet();
-      renderRows();
-      setTimeout(() => {
-        paperScroll.scrollTop = paperScroll.scrollHeight;
-        const inputs = rowsContainer.querySelectorAll('.memo-input');
-        if (inputs.length) inputs[inputs.length - 1].focus();
-      }, 30);
-    });
-    addBar.appendChild(addBtn);
-    rowsContainer.appendChild(addBar);
-
-    updateTotal();
+    notebookTable.appendChild(tbody);
+    updateTotalBar();
   }
 
   function renderSheetsList() {
     sheetsList.innerHTML = '';
     meta.sheets.forEach(s => {
-      let sRows = [];
+      let sObj = defaultSheet();
       try {
         const raw = localStorage.getItem(SHEET_PREFIX + s.id);
-        if (raw) sRows = JSON.parse(raw) || [];
+        if (raw) sObj = JSON.parse(raw) || sObj;
       } catch (e) {}
-      const total = computeTotal(sRows);
+      const firstNum = sObj.cols.find(c => c.type === 'number');
+      const total = firstNum ? computeColTotal(sObj, firstNum.id, true) : 0;
 
       const card = document.createElement('div');
       card.className = 'sheet-card';
@@ -972,8 +1085,7 @@
       title.textContent = s.name;
       const sub = document.createElement('div');
       sub.className = 'sheet-card-sub';
-      const filled = sRows.filter(r => r.memo || r.num).length;
-      sub.textContent = `항목 ${filled}개`;
+      sub.textContent = `열 ${sObj.cols.length}개 · 행 ${sObj.rows.length}줄`;
       info.appendChild(title);
       info.appendChild(sub);
 
@@ -997,7 +1109,7 @@
           try { localStorage.removeItem(SHEET_PREFIX + s.id); } catch (err) {}
           saveMeta();
           renderSheetsList();
-          applyThemeColor(getActiveSheet().color);
+          applyThemeColor(getActiveMeta().color);
         });
       });
 
@@ -1005,7 +1117,7 @@
         meta.activeId = s.id;
         saveMeta();
         loadSheet(s.id);
-        renderRows();
+        renderTable();
         listView.classList.remove('active');
         detailView.classList.add('active');
       });
@@ -1021,22 +1133,49 @@
   function closeAllModals() {
     modalBackdrop.classList.remove('open');
     renameModal.style.display = 'none';
+    colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
+  }
+
+  function openColModal(idx) {
+    editingColIdx = idx;
+    const isNew = idx === null;
+    if (isNew) {
+      colModalTitle.textContent = '새 열 추가';
+      colNameInput.value = '';
+      editingColType = 'text';
+      colDeleteBtn.style.display = 'none';
+    } else {
+      const col = sheet.cols[idx];
+      colModalTitle.textContent = '열 설정';
+      colNameInput.value = col.name;
+      editingColType = col.type;
+      colDeleteBtn.style.display = sheet.cols.length > 1 ? 'inline-block' : 'none';
+    }
+    colTypeText.classList.toggle('active', editingColType === 'text');
+    colTypeNum.classList.toggle('active', editingColType === 'number');
+    renameModal.style.display = 'none';
+    themeModal.style.display = 'none';
+    confirmModal.style.display = 'none';
+    colModal.style.display = 'block';
+    modalBackdrop.classList.add('open');
+    setTimeout(() => colNameInput.focus(), 50);
   }
 
   function openConfirm(msg, cb) {
     confirmCallback = cb;
     document.getElementById('confirmMsg').textContent = msg;
     renameModal.style.display = 'none';
+    colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'block';
     modalBackdrop.classList.add('open');
   }
 
   function renderThemeDots() {
-    const sheet = getActiveSheet();
-    const cur = (sheet.color || '#E06C88').toUpperCase();
+    const sMeta = getActiveMeta();
+    const cur = (sMeta.color || '#E06C88').toUpperCase();
     themeDots.innerHTML = '';
     const all = [...PRESET_THEMES, ...(meta.customColors || [])];
     all.forEach((hex, i) => {
@@ -1044,7 +1183,7 @@
       dot.className = 'theme-dot' + (hex.toUpperCase() === cur ? ' active' : '');
       dot.style.background = hex;
       dot.addEventListener('click', () => {
-        sheet.color = hex;
+        sMeta.color = hex;
         saveMeta();
         applyThemeColor(hex);
         renderThemeDots();
@@ -1076,18 +1215,73 @@
   newSheetBtn.addEventListener('click', () => {
     const id = 's' + Date.now();
     const n = meta.sheets.length + 1;
-    const curColor = getActiveSheet().color || '#E06C88';
+    const curColor = getActiveMeta().color || '#E06C88';
     meta.sheets.push({ id, name: `계산 ${n}`, color: curColor });
     meta.activeId = id;
     saveMeta();
     loadSheet(id);
-    renderRows();
+    renderTable();
     listView.classList.remove('active');
     detailView.classList.add('active');
   });
 
+  addRowBtn.addEventListener('click', () => {
+    sheet.rows.push({ op: '+', vals: {} });
+    saveSheet();
+    renderTable();
+    setTimeout(() => {
+      paperScroll.scrollTop = paperScroll.scrollHeight;
+    }, 30);
+  });
+
+  addColHeaderBtn.addEventListener('click', () => openColModal(null));
+
+  colTypeText.addEventListener('click', () => {
+    editingColType = 'text';
+    colTypeText.classList.add('active');
+    colTypeNum.classList.remove('active');
+  });
+
+  colTypeNum.addEventListener('click', () => {
+    editingColType = 'number';
+    colTypeNum.classList.add('active');
+    colTypeText.classList.remove('active');
+  });
+
+  document.getElementById('colCancelBtn').addEventListener('click', closeAllModals);
+
+  document.getElementById('colSaveBtn').addEventListener('click', () => {
+    const name = colNameInput.value.trim() || (editingColType === 'number' ? '금액' : '메모');
+    if (editingColIdx === null) {
+      const cid = 'c' + Date.now();
+      sheet.cols.push({
+        id: cid,
+        name,
+        type: editingColType,
+        width: editingColType === 'number' ? 125 : 130
+      });
+    } else {
+      sheet.cols[editingColIdx].name = name;
+      sheet.cols[editingColIdx].type = editingColType;
+    }
+    saveSheet();
+    renderTable();
+    closeAllModals();
+  });
+
+  colDeleteBtn.addEventListener('click', () => {
+    if (editingColIdx === null || sheet.cols.length <= 1) return;
+    const cid = sheet.cols[editingColIdx].id;
+    sheet.cols.splice(editingColIdx, 1);
+    sheet.rows.forEach(r => { delete r.vals[cid]; });
+    saveSheet();
+    renderTable();
+    closeAllModals();
+  });
+
   sheetTitleBtn.addEventListener('click', () => {
-    renameInput.value = getActiveSheet().name;
+    renameInput.value = getActiveMeta().name;
+    colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
     renameModal.style.display = 'block';
@@ -1099,18 +1293,19 @@
   document.getElementById('renameSaveBtn').addEventListener('click', () => {
     const val = renameInput.value.trim();
     if (!val) return;
-    getActiveSheet().name = val;
+    getActiveMeta().name = val;
     saveMeta();
     sheetTitleBtn.textContent = val;
     closeAllModals();
   });
 
   openThemeBtn.addEventListener('click', () => {
-    const cur = getActiveSheet().color || '#E06C88';
+    const cur = getActiveMeta().color || '#E06C88';
     nativeColor.value = cur;
     hexInput.value = cur.toUpperCase();
     renderThemeDots();
     renameModal.style.display = 'none';
+    colModal.style.display = 'none';
     confirmModal.style.display = 'none';
     themeModal.style.display = 'block';
     modalBackdrop.classList.add('open');
@@ -1142,7 +1337,7 @@
     if (!PRESET_THEMES.includes(hex) && !meta.customColors.includes(hex)) {
       meta.customColors.push(hex);
     }
-    getActiveSheet().color = hex;
+    getActiveMeta().color = hex;
     saveMeta();
     applyThemeColor(hex);
     renderThemeDots();
@@ -1163,9 +1358,9 @@
   opOverlay.addEventListener('click', (e) => {
     const choice = e.target.closest('.op-choice');
     if (choice && activeOpRowIdx !== null) {
-      rows[activeOpRowIdx].op = choice.dataset.op;
+      sheet.rows[activeOpRowIdx].op = choice.dataset.op;
       saveSheet();
-      renderRows();
+      renderTable();
       opOverlay.classList.remove('open');
       activeOpRowIdx = null;
       return;
@@ -1179,13 +1374,51 @@
   wonBtn.addEventListener('click', () => {
     meta.showWon = !meta.showWon;
     saveMeta();
-    updateTotal();
+    updateTotalBar();
   });
+
+  // Smooth GPU pinch-to-zoom
+  let pinchDist = 0;
+  let pinchStartZoom = 100;
+  let pinchTarget = 100;
+  paperScroll.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      pinchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchStartZoom = meta.zoom || 100;
+      pinchTarget = pinchStartZoom;
+      notebookTable.style.transformOrigin = 'top left';
+      notebookTable.style.willChange = 'transform';
+    }
+  }, { passive: true });
+  paperScroll.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinchDist > 0) {
+      e.preventDefault();
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchTarget = Math.min(160, Math.max(55, pinchStartZoom * (d / pinchDist)));
+      notebookTable.style.transform = `scale(${pinchTarget / (meta.zoom || 100)})`;
+    }
+  }, { passive: false });
+  paperScroll.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2 && pinchDist > 0) {
+      pinchDist = 0;
+      notebookTable.style.transform = '';
+      notebookTable.style.willChange = '';
+      meta.zoom = Math.round(pinchTarget);
+      saveMeta();
+      renderTable();
+    }
+  }, { passive: true });
 
   // Init
   loadMeta();
   loadSheet(meta.activeId);
-  renderRows();
+  renderTable();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
