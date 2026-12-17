@@ -457,7 +457,31 @@
     flex-direction: column;
     gap: 10px;
   }
+  .sheet-card-wrap {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--danger);
+  }
+  .sheet-card-del-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--danger);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+  }
   .sheet-card {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -467,6 +491,8 @@
     border: 1px solid var(--line);
     cursor: pointer;
     gap: 12px;
+    transition: transform 0.18s ease;
+    touch-action: pan-y;
   }
   .sheet-card-dot {
     width: 12px;
@@ -563,6 +589,39 @@
   .m-btn.primary { background: var(--theme); color: var(--theme-text); border: none; }
   .m-btn.danger { background: var(--danger); color: #fff; border: none; }
 
+  .font-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .font-opt {
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .font-opt.active {
+    background: var(--theme-soft);
+    color: var(--theme);
+    border-color: var(--theme);
+    font-weight: 700;
+  }
+  .size-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
   .seg-row {
     display: flex;
     gap: 8px;
@@ -663,6 +722,7 @@
         <button class="hdr-chip-btn" id="addColHeaderBtn">+ 열</button>
       </div>
       <div class="sub-toolbar-right">
+        <button class="hdr-chip-btn" id="fontBtn" style="color:var(--text-muted);">글꼴</button>
         <button class="hdr-chip-btn" id="backupBtn" style="color:var(--text-muted);">백업</button>
       </div>
     </div>
@@ -766,6 +826,22 @@
       <button class="m-btn" id="backupCloseBtn">닫기</button>
     </div>
   </div>
+
+  <div class="modal-card" id="fontModal" style="display:none;">
+    <h3 class="modal-title">글꼴 · 글자 크기</h3>
+    <div class="font-grid" id="fontGrid"></div>
+    <div class="size-row">
+      <span style="font-size:13px; font-weight:600;">글자 크기</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="m-btn" id="fontSizeDown" style="height:32px; padding:0 12px;">−</button>
+        <span id="fontSizeVal" style="font-family:'JetBrains Mono', monospace; font-size:14px; font-weight:700; min-width:42px; text-align:center;">15px</span>
+        <button class="m-btn" id="fontSizeUp" style="height:32px; padding:0 12px;">+</button>
+      </div>
+    </div>
+    <div class="modal-row">
+      <button class="m-btn primary" id="fontCloseBtn">완료</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -787,8 +863,19 @@
     activeId: 's1',
     showWon: false,
     zoom: 100,
+    font: 'Pretendard',
+    fontSize: 15,
     customColors: []
   };
+
+  const FONT_OPTIONS = [
+    { id: 'Pretendard', label: '기본 고딕' },
+    { id: 'Hahmlet', label: '함렛 명조' },
+    { id: 'Jua', label: '주아체' },
+    { id: 'Do Hyeon', label: '도현체' },
+    { id: 'Gaegu', label: '개구 손글씨' },
+    { id: 'Galmuri11', label: '갈무리 픽셀' }
+  ];
 
   function defaultSheet() {
     return {
@@ -846,6 +933,10 @@
   const confirmModal = document.getElementById('confirmModal');
   const backupBtn = document.getElementById('backupBtn');
   const backupModal = document.getElementById('backupModal');
+  const fontBtn = document.getElementById('fontBtn');
+  const fontModal = document.getElementById('fontModal');
+  const fontGrid = document.getElementById('fontGrid');
+  const fontSizeVal = document.getElementById('fontSizeVal');
   const toastEl = document.getElementById('toast');
 
   function showToast(msg) {
@@ -995,26 +1086,37 @@
   function applyZoomVars() {
     const z = Math.min(160, Math.max(55, meta.zoom || 100));
     meta.zoom = z;
-    document.documentElement.style.setProperty('--row-h', Math.max(32, Math.round(52 * z / 100)) + 'px');
-    document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(15 * z / 100)) + 'px');
+    const baseFs = meta.fontSize || 15;
+    const fontName = meta.font || 'Pretendard';
+    document.body.style.fontFamily = `'${fontName}', 'Pretendard', -apple-system, sans-serif`;
+    document.documentElement.style.setProperty('--row-h', Math.max(32, Math.round((36 + baseFs) * z / 100)) + 'px');
+    document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(baseFs * z / 100)) + 'px');
   }
 
-  const measureCanvas = document.createElement('canvas');
-  const measureCtx = measureCanvas.getContext('2d');
+  const measureSpan = document.createElement('span');
+  measureSpan.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;white-space:pre;pointer-events:none;';
+  document.body.appendChild(measureSpan);
 
   function calcAutoColWidth(col) {
     const z = meta.zoom || 100;
-    const fs = Math.max(10, Math.round(15 * z / 100));
+    const baseFs = meta.fontSize || 15;
+    const fs = Math.max(10, Math.round(baseFs * z / 100));
     const pad = Math.round(22 * z / 100);
-    const minW = Math.round(52 * z / 100);
+    const minW = Math.round(48 * z / 100);
     const maxW = Math.round(300 * z / 100);
+    const fontName = meta.font || 'Pretendard';
 
-    measureCtx.font = `600 ${Math.max(10, Math.round(12 * z / 100))}px Pretendard, sans-serif`;
-    let maxTextW = measureCtx.measureText((col.name || '') + ' ✎').width;
+    measureSpan.style.fontFamily = `'${fontName}', Pretendard, -apple-system, sans-serif`;
+    measureSpan.style.fontSize = Math.max(10, Math.round(12 * z / 100)) + 'px';
+    measureSpan.style.fontWeight = '600';
+    measureSpan.textContent = (col.name || '') + ' ✎';
+    let maxTextW = measureSpan.getBoundingClientRect().width;
 
-    measureCtx.font = col.type === 'number'
-      ? `700 ${fs}px "JetBrains Mono", Pretendard, monospace`
-      : `400 ${fs}px Pretendard, sans-serif`;
+    measureSpan.style.fontFamily = col.type === 'number'
+      ? `'JetBrains Mono', '${fontName}', monospace`
+      : `'${fontName}', Pretendard, -apple-system, sans-serif`;
+    measureSpan.style.fontSize = fs + 'px';
+    measureSpan.style.fontWeight = col.type === 'number' ? '700' : '400';
 
     for (const r of sheet.rows) {
       let txt = r.vals[col.id] || '';
@@ -1023,7 +1125,8 @@
         txt = p !== null ? p.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : txt;
       }
       if (txt) {
-        const w = measureCtx.measureText(txt).width;
+        measureSpan.textContent = txt;
+        const w = measureSpan.getBoundingClientRect().width;
         if (w > maxTextW) maxTextW = w;
       }
     }
@@ -1033,11 +1136,14 @@
   function updateColHeaderWidth(colId) {
     const col = sheet.cols.find(c => c.id === colId);
     if (!col) return;
-    const th = notebookTable.querySelector(`thead th[data-col-id="${colId}"]`);
-    if (!th) return;
     const w = calcAutoColWidth(col);
-    th.style.width = w + 'px';
-    th.style.minWidth = w + 'px';
+    const colEl = notebookTable.querySelector(`colgroup col[data-col-id="${colId}"]`);
+    if (colEl) colEl.style.width = w + 'px';
+    const th = notebookTable.querySelector(`thead th[data-col-id="${colId}"]`);
+    if (th) {
+      th.style.width = w + 'px';
+      th.style.minWidth = w + 'px';
+    }
   }
 
   function renderTable() {
@@ -1050,6 +1156,27 @@
     const firstNumIdx = sheet.cols.findIndex(c => c.type === 'number');
 
     notebookTable.innerHTML = '';
+
+    // Colgroup for strict fixed-layout widths on iOS WebKit
+    const colgroup = document.createElement('colgroup');
+    const cgGutter = document.createElement('col');
+    cgGutter.style.width = '32px';
+    colgroup.appendChild(cgGutter);
+    sheet.cols.forEach((col, cIdx) => {
+      if (cIdx === firstNumIdx) {
+        const cgOp = document.createElement('col');
+        cgOp.style.width = '44px';
+        colgroup.appendChild(cgOp);
+      }
+      const cg = document.createElement('col');
+      cg.dataset.colId = col.id;
+      cg.style.width = calcAutoColWidth(col) + 'px';
+      colgroup.appendChild(cg);
+    });
+    const cgDel = document.createElement('col');
+    cgDel.style.width = '38px';
+    colgroup.appendChild(cgDel);
+    notebookTable.appendChild(colgroup);
 
     // Thead
     const thead = document.createElement('thead');
@@ -1118,6 +1245,9 @@
         inp.type = 'text';
         inp.size = 1;
         inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
+        if (col.type !== 'number') {
+          inp.style.fontFamily = `'${meta.font || 'Pretendard'}', Pretendard, sans-serif`;
+        }
 
         if (col.type === 'number') {
           inp.inputMode = 'decimal';
@@ -1179,6 +1309,7 @@
 
   function renderSheetsList() {
     sheetsList.innerHTML = '';
+    let openedCard = null;
     meta.sheets.forEach(s => {
       let sObj = defaultSheet();
       try {
@@ -1187,6 +1318,28 @@
       } catch (e) {}
       const firstNum = sObj.cols.find(c => c.type === 'number');
       const total = firstNum ? computeColTotal(sObj, firstNum.id, true) : 0;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'sheet-card-wrap';
+
+      const delBg = document.createElement('button');
+      delBg.className = 'sheet-card-del-bg';
+      delBg.textContent = '삭제';
+      delBg.addEventListener('click', () => {
+        if (meta.sheets.length <= 1) {
+          showToast('시트가 1개뿐이라 삭제할 수 없어요');
+          card.style.transform = 'translateX(0)';
+          return;
+        }
+        openConfirm(`'${s.name}' 시트를 삭제할까요?`, () => {
+          meta.sheets = meta.sheets.filter(item => item.id !== s.id);
+          if (meta.activeId === s.id) meta.activeId = meta.sheets[0].id;
+          try { localStorage.removeItem(SHEET_PREFIX + s.id); } catch (err) {}
+          saveMeta();
+          renderSheetsList();
+          applyThemeColor(getActiveMeta().color);
+        });
+      });
 
       const card = document.createElement('div');
       card.className = 'sheet-card';
@@ -1211,26 +1364,46 @@
       tot.style.color = s.color || '#E06C88';
       tot.textContent = formatNum(total);
 
-      const del = document.createElement('button');
-      del.className = 'sheet-card-del';
-      del.textContent = '🗑️';
-      del.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (meta.sheets.length <= 1) {
-          showToast('시트가 1개뿐이라 삭제할 수 없어요');
-          return;
+      let startX = 0, curX = 0, swiping = false, isOpen = false;
+      card.addEventListener('touchstart', (e) => {
+        if (openedCard && openedCard !== card) {
+          openedCard.style.transform = 'translateX(0)';
         }
-        openConfirm(`'${s.name}' 시트를 삭제할까요?`, () => {
-          meta.sheets = meta.sheets.filter(item => item.id !== s.id);
-          if (meta.activeId === s.id) meta.activeId = meta.sheets[0].id;
-          try { localStorage.removeItem(SHEET_PREFIX + s.id); } catch (err) {}
-          saveMeta();
-          renderSheetsList();
-          applyThemeColor(getActiveMeta().color);
-        });
-      });
+        startX = e.touches[0].clientX;
+        curX = isOpen ? -80 : 0;
+        swiping = true;
+        card.style.transition = 'none';
+      }, { passive: true });
+      card.addEventListener('touchmove', (e) => {
+        if (!swiping) return;
+        const dx = e.touches[0].clientX - startX;
+        const next = Math.min(0, Math.max(-88, curX + dx));
+        card.style.transform = `translateX(${next}px)`;
+      }, { passive: true });
+      card.addEventListener('touchend', (e) => {
+        if (!swiping) return;
+        swiping = false;
+        card.style.transition = 'transform 0.18s ease';
+        const dx = e.changedTouches[0].clientX - startX;
+        const finalX = curX + dx;
+        if (finalX < -36) {
+          card.style.transform = 'translateX(-80px)';
+          isOpen = true;
+          openedCard = card;
+        } else {
+          card.style.transform = 'translateX(0)';
+          isOpen = false;
+          if (openedCard === card) openedCard = null;
+        }
+      }, { passive: true });
 
       card.addEventListener('click', () => {
+        if (isOpen) {
+          card.style.transform = 'translateX(0)';
+          isOpen = false;
+          openedCard = null;
+          return;
+        }
         meta.activeId = s.id;
         saveMeta();
         loadSheet(s.id);
@@ -1242,8 +1415,9 @@
       card.appendChild(dot);
       card.appendChild(info);
       card.appendChild(tot);
-      card.appendChild(del);
-      sheetsList.appendChild(card);
+      wrap.appendChild(delBg);
+      wrap.appendChild(card);
+      sheetsList.appendChild(wrap);
     });
   }
 
@@ -1254,6 +1428,7 @@
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
     backupModal.style.display = 'none';
+    fontModal.style.display = 'none';
   }
 
   function openColModal(idx) {
@@ -1507,6 +1682,53 @@
     if (confirmCallback) confirmCallback();
     closeAllModals();
   });
+
+  function renderFontModal() {
+    const curFont = meta.font || 'Pretendard';
+    const curSize = meta.fontSize || 15;
+    fontSizeVal.textContent = curSize + 'px';
+    fontGrid.innerHTML = '';
+    FONT_OPTIONS.forEach(f => {
+      const btn = document.createElement('button');
+      btn.className = 'font-opt' + (f.id === curFont ? ' active' : '');
+      btn.style.fontFamily = `'${f.id}', Pretendard, sans-serif`;
+      btn.textContent = f.label;
+      btn.addEventListener('click', () => {
+        meta.font = f.id;
+        saveMeta();
+        renderFontModal();
+        renderTable();
+      });
+      fontGrid.appendChild(btn);
+    });
+  }
+
+  fontBtn.addEventListener('click', () => {
+    renameModal.style.display = 'none';
+    colModal.style.display = 'none';
+    themeModal.style.display = 'none';
+    confirmModal.style.display = 'none';
+    backupModal.style.display = 'none';
+    renderFontModal();
+    fontModal.style.display = 'block';
+    modalBackdrop.classList.add('open');
+  });
+
+  document.getElementById('fontSizeDown').addEventListener('click', () => {
+    meta.fontSize = Math.max(11, (meta.fontSize || 15) - 1);
+    saveMeta();
+    renderFontModal();
+    renderTable();
+  });
+
+  document.getElementById('fontSizeUp').addEventListener('click', () => {
+    meta.fontSize = Math.min(22, (meta.fontSize || 15) + 1);
+    saveMeta();
+    renderFontModal();
+    renderTable();
+  });
+
+  document.getElementById('fontCloseBtn').addEventListener('click', closeAllModals);
 
   backupBtn.addEventListener('click', () => {
     renameModal.style.display = 'none';
