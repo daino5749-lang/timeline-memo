@@ -590,12 +590,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 10px 14px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
     background: var(--theme);
     color: var(--theme-text);
     flex-shrink: 0;
-    gap: 12px;
+    gap: 10px;
   }
   .total-left {
     display: flex;
@@ -617,17 +617,17 @@
   }
   .total-sums {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 14px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    justify-content: flex-end;
+    gap: 4px 12px;
     min-width: 0;
+    flex: 1;
   }
-  .total-sums::-webkit-scrollbar { display: none; }
   .sum-item {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 5px;
     white-space: nowrap;
   }
   .sum-lbl {
@@ -638,8 +638,11 @@
   .sum-val {
     font-family: var(--app-font, 'JetBrains Mono', 'Pretendard', monospace);
     font-variant-numeric: tabular-nums;
-    font-size: 20px;
+    font-size: clamp(15px, 4.5vw, 20px);
     font-weight: 800;
+  }
+  .total-sums.multi .sum-val {
+    font-size: clamp(13px, 3.6vw, 16px);
   }
 
   /* Floating Operator Picker */
@@ -1347,6 +1350,7 @@
       .map((c, idx) => ({ col: c, idx }))
       .filter(item => item.col.type === 'number');
     totalSums.innerHTML = '';
+    totalSums.classList.toggle('multi', numCols.length > 1);
     if (numCols.length === 0) {
       const item = document.createElement('div');
       item.className = 'sum-item';
