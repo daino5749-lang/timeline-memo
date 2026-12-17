@@ -230,6 +230,15 @@
     background: var(--theme);
     color: #fff;
   }
+  .paper-scroll,
+  .notebook-table,
+  .notebook-table th,
+  .notebook-table td,
+  .notebook-table tfoot {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   .notebook-table.move-mode,
   .notebook-table.move-mode * {
     -webkit-user-select: none !important;
@@ -239,6 +248,18 @@
   .notebook-table.move-mode .cell-input,
   .notebook-table.move-mode .op-btn {
     pointer-events: none !important;
+  }
+  .notebook-table thead th.col-move-picked {
+    background: var(--theme) !important;
+    color: var(--theme-text) !important;
+    opacity: 0.85;
+  }
+  .notebook-table tbody tr.row-move-picked td {
+    background: var(--theme-soft) !important;
+  }
+  .notebook-table tbody tr.row-move-picked td.gutter-cell {
+    background: var(--theme) !important;
+    color: var(--theme-text) !important;
   }
   .notebook-table.move-mode thead th[data-c],
   .notebook-table.move-mode tbody td.gutter-cell {
@@ -1651,15 +1672,24 @@
     notebookTable.classList.toggle('move-mode', moveMode);
     gHdr.addEventListener('click', () => {
       moveMode = !moveMode;
-      gHdr.classList.toggle('move-on', moveMode);
-      notebookTable.classList.toggle('move-mode', moveMode);
+      moveSelCols.clear();
+      moveSelRows.clear();
       if (moveMode) {
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        const s = normSel(selRange);
+        if (s) {
+          if (s.mode === 'row') {
+            for (let r = s.r1; r <= s.r2; r++) moveSelRows.add(r);
+          } else if (s.mode === 'col') {
+            for (let c = s.c1; c <= s.c2; c++) moveSelCols.add(c);
+          }
+        }
         clearSelection();
-        showToast('이동 모드 켜짐 · 열이나 행을 끌어 옮기세요');
+        showToast('이동 모드 켜짐 · 탭해 여러 개 선택 후 끌어 옮기세요');
       } else {
         showToast('이동 모드를 껐어요');
       }
+      renderTable();
     });
     hRow.appendChild(gHdr);
 
@@ -1667,6 +1697,7 @@
       const th = document.createElement('th');
       th.dataset.colId = col.id;
       th.dataset.c = cIdx;
+      if (moveMode && moveSelCols.has(cIdx)) th.classList.add('col-move-picked');
       const inner = document.createElement('div');
       inner.className = 'th-inner' + (col.type === 'op' ? ' center' : (col.type === 'number' ? ' right' : ''));
       const lbl = document.createElement('span');
@@ -1743,15 +1774,15 @@
         const t = e.touches[0];
         if (!t) return;
         if (moveMode) {
-          thDidMoveCol = true;
-          ignoreColClickUntil = Date.now() + 600;
-          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx, insertAfter: false };
-          th.classList.add('col-dragging');
-          showColGhost(col.name, t.clientX, t.clientY);
+          if (e.cancelable) e.preventDefault();
+          const colsToMove = moveSelCols.has(cIdx) && moveSelCols.size > 0
+            ? Array.from(moveSelCols).sort((a, b) => a - b)
+            : [cIdx];
+          dragState = { mode: 'col-move', fromC: cIdx, fromCols: colsToMove, toC: cIdx, insertAfter: false, startX: t.clientX, startY: t.clientY, moved: false };
           return;
         }
         startHold(t.clientX, t.clientY);
-      }, { passive: true });
+      }, { passive: false });
 
       th.addEventListener('touchmove', (e) => {
         if (moveMode) return;
@@ -1768,11 +1799,11 @@
         if (e.pointerType === 'touch') return;
         if (e.target.closest('.del-col-btn')) return;
         if (moveMode) {
-          thDidMoveCol = true;
-          ignoreColClickUntil = Date.now() + 600;
-          dragState = { mode: 'col-move', fromC: cIdx, toC: cIdx, insertAfter: false };
-          th.classList.add('col-dragging');
-          showColGhost(col.name, e.clientX, e.clientY);
+          e.preventDefault();
+          const colsToMove = moveSelCols.has(cIdx) && moveSelCols.size > 0
+            ? Array.from(moveSelCols).sort((a, b) => a - b)
+            : [cIdx];
+          dragState = { mode: 'col-move', fromC: cIdx, fromCols: colsToMove, toC: cIdx, insertAfter: false, startX: e.clientX, startY: e.clientY, moved: false };
           return;
         }
         startHold(e.clientX, e.clientY);
@@ -1813,6 +1844,7 @@
     const tbody = document.createElement('tbody');
     sheet.rows.forEach((row, rIdx) => {
       const tr = document.createElement('tr');
+      if (moveMode && moveSelRows.has(rIdx)) tr.classList.add('row-move-picked');
 
       const gCell = document.createElement('td');
       gCell.className = 'gutter-cell';
@@ -1823,17 +1855,19 @@
         if (e.cancelable) e.preventDefault();
         const t = e.touches[0];
         if (!t) return;
-        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
-        tr.classList.add('row-dragging');
-        showColGhost(`${rIdx + 1}행`, t.clientX, t.clientY);
+        const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+          ? Array.from(moveSelRows).sort((a, b) => a - b)
+          : [rIdx];
+        dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: t.clientX, startY: t.clientY, moved: false };
       }, { passive: false });
       gCell.addEventListener('pointerdown', (e) => {
         if (moveMode) {
           if (e.pointerType === 'touch') return;
           e.preventDefault();
-          dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
-          tr.classList.add('row-dragging');
-          showColGhost(`${rIdx + 1}행`, e.clientX, e.clientY);
+          const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+            ? Array.from(moveSelRows).sort((a, b) => a - b)
+            : [rIdx];
+          dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: e.clientX, startY: e.clientY, moved: false };
           return;
         }
         e.preventDefault();
@@ -1872,6 +1906,7 @@
         const inp = document.createElement('input');
         inp.type = 'text';
         inp.size = 1;
+        inp.disabled = moveMode;
         inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
         inp.style.fontFamily = getFontStack(meta.font || 'Pretendard');
 
@@ -1910,16 +1945,18 @@
         if (e.cancelable) e.preventDefault();
         const t = e.touches[0];
         if (!t) return;
-        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
-        tr.classList.add('row-dragging');
-        showColGhost(`${rIdx + 1}행`, t.clientX, t.clientY);
+        const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+          ? Array.from(moveSelRows).sort((a, b) => a - b)
+          : [rIdx];
+        dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: t.clientX, startY: t.clientY, moved: false };
       }, { passive: false });
       td.addEventListener('pointerdown', (e) => {
         if (!moveMode || e.pointerType === 'touch') return;
         e.preventDefault();
-        dragState = { mode: 'row-move', fromR: rIdx, toR: rIdx, insertAfter: false };
-        tr.classList.add('row-dragging');
-        showColGhost(`${rIdx + 1}행`, e.clientX, e.clientY);
+        const rowsToMove = moveSelRows.has(rIdx) && moveSelRows.size > 0
+          ? Array.from(moveSelRows).sort((a, b) => a - b)
+          : [rIdx];
+        dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: e.clientX, startY: e.clientY, moved: false };
       });
       td.appendChild(inp);
       tr.appendChild(td);
@@ -1986,6 +2023,8 @@
   }
 
   let moveMode = false;
+  const moveSelCols = new Set();
+  const moveSelRows = new Set();
   let ignoreColClickUntil = 0;
   const colGhostEl = document.createElement('div');
   colGhostEl.className = 'col-move-ghost';
@@ -2001,6 +2040,17 @@
   }
 
   function updateColMoveTarget(clientX, clientY) {
+    if (!dragState.moved) {
+      if (Math.hypot(clientX - dragState.startX, clientY - dragState.startY) < 8) return;
+      dragState.moved = true;
+      const cnt = (dragState.fromCols || [dragState.fromC]).length;
+      const label = cnt > 1 ? `${cnt}개 열 이동` : (sheet.cols[dragState.fromC]?.name || '열 이동');
+      showColGhost(label, clientX, clientY);
+      (dragState.fromCols || [dragState.fromC]).forEach(c => {
+        const th = notebookTable.querySelector(`thead th[data-c="${c}"]`);
+        if (th) th.classList.add('col-dragging');
+      });
+    }
     colGhostEl.style.left = clientX + 'px';
     colGhostEl.style.top = clientY + 'px';
     notebookTable.querySelectorAll('.col-drop-left, .col-drop-right').forEach(node => {
@@ -2032,21 +2082,49 @@
     });
     if (!dragState || dragState.mode !== 'col-move') return;
     ignoreColClickUntil = Date.now() + 400;
+    const wasMoved = dragState.moved;
     const fromC = dragState.fromC;
-    let destC = dragState.toC + (dragState.insertAfter ? 1 : 0);
-    if (fromC < destC) destC--;
+    const fromCols = (dragState.fromCols && dragState.fromCols.length) ? dragState.fromCols : [fromC];
+    const insertIdx = dragState.toC + (dragState.insertAfter ? 1 : 0);
     dragState = null;
-    if (destC >= 0 && destC < sheet.cols.length && destC !== fromC) {
-      const [moved] = sheet.cols.splice(fromC, 1);
-      sheet.cols.splice(destC, 0, moved);
-      selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: destC, c2: destC, mode: 'col' };
-      saveSheet();
-      renderTable();
-      showToast('열 순서를 바꿨어요');
+
+    if (!wasMoved) {
+      if (moveMode) {
+        if (moveSelCols.has(fromC)) moveSelCols.delete(fromC);
+        else moveSelCols.add(fromC);
+        renderTable();
+      }
+      return;
     }
+
+    const movingSet = new Set(fromCols);
+    const movingItems = fromCols.map(i => sheet.cols[i]).filter(Boolean);
+    const remaining = sheet.cols.filter((_, idx) => !movingSet.has(idx));
+    let beforeCount = 0;
+    for (let i = 0; i < insertIdx; i++) {
+      if (!movingSet.has(i)) beforeCount++;
+    }
+    remaining.splice(beforeCount, 0, ...movingItems);
+    sheet.cols = remaining;
+    moveSelCols.clear();
+    for (let i = 0; i < movingItems.length; i++) moveSelCols.add(beforeCount + i);
+    saveSheet();
+    renderTable();
+    showToast(movingItems.length > 1 ? `${movingItems.length}개 열을 옮겼어요` : '열 순서를 바꿨어요');
   }
 
   function updateRowMoveTarget(clientX, clientY) {
+    if (!dragState.moved) {
+      if (Math.hypot(clientX - dragState.startX, clientY - dragState.startY) < 8) return;
+      dragState.moved = true;
+      const cnt = (dragState.fromRows || [dragState.fromR]).length;
+      const label = cnt > 1 ? `${cnt}개 행 이동` : `${dragState.fromR + 1}행`;
+      showColGhost(label, clientX, clientY);
+      const trs = notebookTable.querySelectorAll('tbody tr');
+      (dragState.fromRows || [dragState.fromR]).forEach(r => {
+        if (trs[r]) trs[r].classList.add('row-dragging');
+      });
+    }
     colGhostEl.style.left = clientX + 'px';
     colGhostEl.style.top = clientY + 'px';
     notebookTable.querySelectorAll('tbody tr.row-drop-top, tbody tr.row-drop-bottom').forEach(node => {
@@ -2076,17 +2154,35 @@
       node.classList.remove('row-dragging', 'row-drop-top', 'row-drop-bottom');
     });
     if (!dragState || dragState.mode !== 'row-move') return;
+    const wasMoved = dragState.moved;
     const fromR = dragState.fromR;
-    let destR = dragState.toR + (dragState.insertAfter ? 1 : 0);
-    if (fromR < destR) destR--;
+    const fromRows = (dragState.fromRows && dragState.fromRows.length) ? dragState.fromRows : [fromR];
+    const insertIdx = dragState.toR + (dragState.insertAfter ? 1 : 0);
     dragState = null;
-    if (destR >= 0 && destR < sheet.rows.length && destR !== fromR) {
-      const [moved] = sheet.rows.splice(fromR, 1);
-      sheet.rows.splice(destR, 0, moved);
-      saveSheet();
-      renderTable();
-      showToast('행 순서를 바꿨어요');
+
+    if (!wasMoved) {
+      if (moveMode) {
+        if (moveSelRows.has(fromR)) moveSelRows.delete(fromR);
+        else moveSelRows.add(fromR);
+        renderTable();
+      }
+      return;
     }
+
+    const movingSet = new Set(fromRows);
+    const movingItems = fromRows.map(i => sheet.rows[i]).filter(Boolean);
+    const remaining = sheet.rows.filter((_, idx) => !movingSet.has(idx));
+    let beforeCount = 0;
+    for (let i = 0; i < insertIdx; i++) {
+      if (!movingSet.has(i)) beforeCount++;
+    }
+    remaining.splice(beforeCount, 0, ...movingItems);
+    sheet.rows = remaining;
+    moveSelRows.clear();
+    for (let i = 0; i < movingItems.length; i++) moveSelRows.add(beforeCount + i);
+    saveSheet();
+    renderTable();
+    showToast(movingItems.length > 1 ? `${movingItems.length}개 행을 옮겼어요` : '행 순서를 바꿨어요');
   }
 
   document.addEventListener('touchmove', (e) => {
