@@ -2066,30 +2066,17 @@
     const hRow = document.createElement('tr');
 
     const gHdr = document.createElement('th');
-    gHdr.className = 'gutter-hdr' + (moveMode ? ' move-on' : '');
-    gHdr.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>';
-    gHdr.title = '순서 이동 모드 켜기/끄기';
-    notebookTable.classList.toggle('move-mode', moveMode);
-    gHdr.addEventListener('click', () => {
-      moveMode = !moveMode;
-      moveSelCols.clear();
-      moveSelRows.clear();
-      if (moveMode) {
-        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-        const s = normSel(selRange);
-        if (s) {
-          if (s.mode === 'row') {
-            for (let r = s.r1; r <= s.r2; r++) moveSelRows.add(r);
-          } else if (s.mode === 'col') {
-            for (let c = s.c1; c <= s.c2; c++) moveSelCols.add(c);
-          }
-        }
-        clearSelection();
-        showToast('이동 모드 켜짐 · 탭해 여러 개 선택 후 끌어 옮기세요');
-      } else {
-        showToast('이동 모드를 껐어요');
+    gHdr.className = 'gutter-hdr';
+    gHdr.innerHTML = '';
+    gHdr.title = '전체 선택';
+    moveMode = false;
+    notebookTable.classList.remove('move-mode');
+    gHdr.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (sheet.rows.length > 0 && sheet.cols.length > 0) {
+        selRange = { r1: 0, r2: sheet.rows.length - 1, c1: 0, c2: sheet.cols.length - 1, mode: 'cell' };
+        applySelectionUI();
       }
-      renderTable();
     });
     hRow.appendChild(gHdr);
 
