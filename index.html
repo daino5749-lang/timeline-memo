@@ -2646,8 +2646,31 @@
     if (withToast && backup) showToast('휴지통으로 보냈어요', backup);
   }
 
+  function dedupeDuplicateMemos() {
+    const all = loadMemos();
+    const seen = new Set();
+    let removed = 0;
+    for (const m of all) {
+      if (!m || !m.id || PROTECTED_DATES.has(m.date)) continue;
+      const txt = String(m.text || '').trim();
+      const pLen = Array.isArray(m.photos) ? m.photos.length : 0;
+      if (isPureNumberMemo(txt) && pLen === 0) continue;
+      const keyStr = `${m.date}|${m.time}|${txt}|${pLen}`;
+      if (seen.has(keyStr)) {
+        try {
+          localStorage.removeItem(MEMO_PREFIX + m.id);
+          removed++;
+        } catch {}
+      } else {
+        seen.add(keyStr);
+      }
+    }
+    if (removed > 0) invalidateMemosCache();
+    return removed;
+  }
+
   function importMemosFromText(content) {
-    const existing = new Set(loadMemos().map(m => `${m.date}|${m.time}|${m.text}`));
+    const existing = new Set(loadMemos().map(m => `${m.date}|${m.time}|${String(m.text || '').trim()}|${Array.isArray(m.photos) ? m.photos.length : 0}`));
     let added = 0;
 
     // Try JSON first
@@ -5867,6 +5890,7 @@
     });
   })();
 
+  try { dedupeDuplicateMemos(); } catch {}
   render();
   jumpToLatestMemoOnce();
   setTimeout(() => { migratePhotosToIDB(); }, 250);
