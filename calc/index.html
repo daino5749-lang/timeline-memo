@@ -343,13 +343,13 @@
     outline: none;
     background: transparent;
     color: var(--text);
-    font-family: 'Pretendard', sans-serif;
+    font-family: var(--app-font, 'Pretendard', -apple-system, sans-serif);
     font-size: var(--cell-fs, 15px);
     padding: 0 10px;
   }
   .cell-input::placeholder { color: var(--text-muted); opacity: 0.4; }
   .cell-input.num {
-    font-family: 'JetBrains Mono', 'Pretendard', monospace;
+    font-family: var(--app-font, 'JetBrains Mono', 'Pretendard', monospace);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     text-align: right;
@@ -963,13 +963,11 @@
 
   <div class="modal-card" id="backupModal" style="display:none;">
     <h3 class="modal-title">데이터 백업 · 복원</h3>
-    <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted); line-height:1.45;">모든 시트와 테마 색상을 파일로 저장하거나, 저장한 백업 파일을 불러올 수 있어요.</p>
+    <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted); line-height:1.45;">모든 시트와 테마 색상을 파일로 저장하거나, 저장한 백업 파일(.json)을 불러올 수 있어요.</p>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
       <button class="m-btn primary" id="exportBackupBtn" style="height:42px;">⬇️ 백업 파일 저장 (JSON)</button>
-      <label class="m-btn" style="height:42px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
-        ⬆️ 백업 파일 불러오기
-        <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;">
-      </label>
+      <button class="m-btn" id="importBackupBtn" type="button" style="height:42px;">⬆️ 백업 파일 불러오기 (.json)</button>
+      <input type="file" id="importBackupInput" accept=".json,application/json" style="position:fixed; left:-9999px; top:-9999px; opacity:0;">
     </div>
     <div class="modal-row">
       <button class="m-btn" id="backupCloseBtn">닫기</button>
@@ -978,6 +976,14 @@
 
   <div class="modal-card" id="fontModal" style="display:none;">
     <h3 class="modal-title">글꼴 · 글자 크기</h3>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+      <button class="m-btn" id="importFontBtn" type="button" style="flex:1; height:36px; font-size:13px;">📁 내 폰트 파일 불러오기 (.ttf/.otf/.woff2)</button>
+      <input type="file" id="importFontInput" accept=".ttf,.otf,.woff,.woff2" style="position:fixed; left:-9999px; top:-9999px; opacity:0;">
+    </div>
+    <div id="customFontInfo" style="display:none; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--theme-soft); margin-bottom:10px; font-size:12px;">
+      <span id="customFontName" style="font-weight:700; color:var(--theme); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+      <button class="m-btn" id="removeCustomFontBtn" type="button" style="height:26px; padding:0 8px; font-size:11px;">삭제</button>
+    </div>
     <div class="font-grid" id="fontGrid"></div>
     <div class="size-row">
       <span style="font-size:13px; font-weight:600;">글자 크기</span>
@@ -988,7 +994,8 @@
       </div>
     </div>
     <div class="modal-row">
-      <button class="m-btn primary" id="fontCloseBtn">완료</button>
+      <button class="m-btn" id="fontCancelBtn">취소</button>
+      <button class="m-btn primary" id="fontApplyBtn">적용</button>
     </div>
   </div>
 </div>
@@ -1266,12 +1273,21 @@
     wonBtn.style.opacity = meta.showWon ? '1' : '0.7';
   }
 
+  function getFontStack(fontId) {
+    if (fontId === 'UserCustomFont') {
+      return `'UserCustomFont', 'Pretendard', -apple-system, sans-serif`;
+    }
+    return `'${fontId}', 'Pretendard', -apple-system, sans-serif`;
+  }
+
   function applyZoomVars() {
     const z = Math.min(160, Math.max(55, meta.zoom || 100));
     meta.zoom = z;
     const baseFs = meta.fontSize || 15;
     const fontName = meta.font || 'Pretendard';
-    document.body.style.fontFamily = `'${fontName}', 'Pretendard', -apple-system, sans-serif`;
+    const stack = getFontStack(fontName);
+    document.body.style.fontFamily = stack;
+    document.documentElement.style.setProperty('--app-font', stack);
     document.documentElement.style.setProperty('--row-h', Math.max(32, Math.round((36 + baseFs) * z / 100)) + 'px');
     document.documentElement.style.setProperty('--cell-fs', Math.max(10, Math.round(baseFs * z / 100)) + 'px');
   }
@@ -1651,9 +1667,7 @@
         inp.type = 'text';
         inp.size = 1;
         inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
-        if (col.type !== 'number') {
-          inp.style.fontFamily = `'${meta.font || 'Pretendard'}', Pretendard, sans-serif`;
-        }
+        inp.style.fontFamily = getFontStack(meta.font || 'Pretendard');
 
         if (col.type === 'number') {
           inp.inputMode = 'decimal';
@@ -2233,19 +2247,96 @@
     closeAllModals();
   });
 
+  const FONT_DB_NAME = 'MoneyCalcFontsDB';
+  const FONT_STORE = 'fonts';
+  function openFontDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('no_idb'));
+      const req = indexedDB.open(FONT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(FONT_STORE)) req.result.createObjectStore(FONT_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function saveCustomFontToDB(name, buf) {
+    try {
+      const db = await openFontDB();
+      const tx = db.transaction(FONT_STORE, 'readwrite');
+      tx.objectStore(FONT_STORE).put({ name, buf }, 'custom');
+    } catch {}
+  }
+  async function loadCustomFontFromDB() {
+    try {
+      const db = await openFontDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(FONT_STORE, 'readonly');
+        const req = tx.objectStore(FONT_STORE).get('custom');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch { return null; }
+  }
+  async function removeCustomFontFromDB() {
+    try {
+      const db = await openFontDB();
+      const tx = db.transaction(FONT_STORE, 'readwrite');
+      tx.objectStore(FONT_STORE).delete('custom');
+    } catch {}
+  }
+  async function registerCustomFont(name, buf) {
+    const face = new FontFace('UserCustomFont', buf);
+    await face.load();
+    document.fonts.add(face);
+    meta.customFontName = name;
+    saveMeta();
+  }
+  loadCustomFontFromDB().then(rec => {
+    if (rec && rec.buf) {
+      registerCustomFont(rec.name, rec.buf).then(() => {
+        if (meta.font === 'UserCustomFont') renderTable();
+      }).catch(() => {});
+    }
+  });
+
+  let pendingFont = meta.font || 'Pretendard';
+  let pendingFontSize = meta.fontSize || 15;
+  let origFont = pendingFont;
+  let origFontSize = pendingFontSize;
+
+  const customFontInfo = document.getElementById('customFontInfo');
+  const customFontNameEl = document.getElementById('customFontName');
+  const importFontBtn = document.getElementById('importFontBtn');
+  const importFontInput = document.getElementById('importFontInput');
+  const removeCustomFontBtn = document.getElementById('removeCustomFontBtn');
+
   function renderFontModal() {
-    const curFont = meta.font || 'Pretendard';
-    const curSize = meta.fontSize || 15;
+    const curFont = pendingFont;
+    const curSize = pendingFontSize;
     fontSizeVal.textContent = curSize + 'px';
+
+    if (meta.customFontName) {
+      customFontInfo.style.display = 'flex';
+      customFontNameEl.textContent = '내 폰트: ' + meta.customFontName;
+    } else {
+      customFontInfo.style.display = 'none';
+    }
+
     fontGrid.innerHTML = '';
-    FONT_OPTIONS.forEach(f => {
+    const opts = meta.customFontName
+      ? [{ id: 'UserCustomFont', label: '내 폰트 (' + meta.customFontName.replace(/\.(ttf|otf|woff2?)$/i, '') + ')' }, ...FONT_OPTIONS]
+      : FONT_OPTIONS;
+
+    opts.forEach(f => {
       const btn = document.createElement('button');
       btn.className = 'font-opt' + (f.id === curFont ? ' active' : '');
-      btn.style.fontFamily = `'${f.id}', Pretendard, sans-serif`;
+      btn.style.fontFamily = getFontStack(f.id);
       btn.textContent = f.label;
       btn.addEventListener('click', () => {
-        meta.font = f.id;
-        saveMeta();
+        pendingFont = f.id;
+        meta.font = pendingFont;
+        meta.fontSize = pendingFontSize;
         renderFontModal();
         renderTable();
       });
@@ -2253,42 +2344,103 @@
     });
   }
 
+  importFontBtn.addEventListener('click', () => {
+    importFontInput.value = '';
+    importFontInput.click();
+  });
+
+  importFontInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      await registerCustomFont(file.name, buf);
+      await saveCustomFontToDB(file.name, buf);
+      pendingFont = 'UserCustomFont';
+      meta.font = pendingFont;
+      renderFontModal();
+      renderTable();
+      showToast('폰트를 불러왔어요! 적용을 눌러 저장하세요');
+    } catch {
+      showToast('폰트 파일을 읽을 수 없어요');
+    }
+  });
+
+  removeCustomFontBtn.addEventListener('click', async () => {
+    await removeCustomFontFromDB();
+    delete meta.customFontName;
+    if (pendingFont === 'UserCustomFont') {
+      pendingFont = 'Pretendard';
+      meta.font = 'Pretendard';
+    }
+    saveMeta();
+    renderFontModal();
+    renderTable();
+    showToast('불러온 폰트를 삭제했어요');
+  });
+
   fontBtn.addEventListener('click', () => {
     renameModal.style.display = 'none';
     colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
     backupModal.style.display = 'none';
+    origFont = meta.font || 'Pretendard';
+    origFontSize = meta.fontSize || 15;
+    pendingFont = origFont;
+    pendingFontSize = origFontSize;
     renderFontModal();
     fontModal.style.display = 'block';
     modalBackdrop.classList.add('open');
   });
 
   document.getElementById('fontSizeDown').addEventListener('click', () => {
-    meta.fontSize = Math.max(11, (meta.fontSize || 15) - 1);
-    saveMeta();
+    pendingFontSize = Math.max(11, pendingFontSize - 1);
+    meta.fontSize = pendingFontSize;
     renderFontModal();
     renderTable();
   });
 
   document.getElementById('fontSizeUp').addEventListener('click', () => {
-    meta.fontSize = Math.min(22, (meta.fontSize || 15) + 1);
-    saveMeta();
+    pendingFontSize = Math.min(22, pendingFontSize + 1);
+    meta.fontSize = pendingFontSize;
     renderFontModal();
     renderTable();
   });
 
-  document.getElementById('fontCloseBtn').addEventListener('click', closeAllModals);
+  document.getElementById('fontCancelBtn').addEventListener('click', () => {
+    meta.font = origFont;
+    meta.fontSize = origFontSize;
+    renderTable();
+    closeAllModals();
+  });
+
+  document.getElementById('fontApplyBtn').addEventListener('click', () => {
+    meta.font = pendingFont;
+    meta.fontSize = pendingFontSize;
+    saveMeta();
+    renderTable();
+    closeAllModals();
+    showToast('글꼴을 적용했어요');
+  });
 
   backupBtn.addEventListener('click', () => {
     renameModal.style.display = 'none';
     colModal.style.display = 'none';
     themeModal.style.display = 'none';
     confirmModal.style.display = 'none';
+    fontModal.style.display = 'none';
     backupModal.style.display = 'block';
     modalBackdrop.classList.add('open');
   });
   document.getElementById('backupCloseBtn').addEventListener('click', closeAllModals);
+
+  const importBackupBtn = document.getElementById('importBackupBtn');
+  const importBackupInputEl = document.getElementById('importBackupInput');
+  importBackupBtn.addEventListener('click', () => {
+    importBackupInputEl.value = '';
+    importBackupInputEl.click();
+  });
 
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
     const allSheets = {};
