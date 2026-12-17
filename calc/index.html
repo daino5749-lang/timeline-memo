@@ -196,6 +196,12 @@
     outline: 2px dashed var(--theme);
     outline-offset: -2px;
   }
+  .notebook-table td.cell-insert-top {
+    box-shadow: inset 0 3.5px 0 0 var(--theme) !important;
+  }
+  .notebook-table td.cell-insert-bottom {
+    box-shadow: inset 0 -3.5px 0 0 var(--theme) !important;
+  }
 
   .notebook-table {
     border-collapse: separate;
@@ -2583,38 +2589,113 @@
   function updateCellMoveTarget(clientX, clientY) {
     colGhostEl.style.left = clientX + 'px';
     colGhostEl.style.top = clientY + 'px';
-    notebookTable.querySelectorAll('td.cell-move-target').forEach(el => el.classList.remove('cell-move-target'));
+    notebookTable.querySelectorAll('td.cell-move-target, td.cell-insert-top, td.cell-insert-bottom').forEach(el => {
+      el.classList.remove('cell-move-target', 'cell-insert-top', 'cell-insert-bottom');
+    });
     const el = document.elementFromPoint(clientX, clientY);
     const td = el ? el.closest('td[data-r][data-c]') : null;
     if (!td) return;
     const hr = Number(td.dataset.r);
     const hc = Number(td.dataset.c);
+    const rect = td.getBoundingClientRect();
+    const relY = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
+    const insertMode = relY < 0.28 ? 'before' : (relY > 0.72 ? 'after' : 'swap');
     const dr = hr - dragState.anchorR;
     const dc = hc - dragState.anchorC;
     const rowsSpan = dragState.r2 - dragState.r1 + 1;
     const colsSpan = dragState.c2 - dragState.c1 + 1;
-    const destR1 = Math.max(0, dragState.r1 + dr);
+    const destR1 = insertMode === 'swap' ? Math.max(0, dragState.r1 + dr) : hr;
     const destC1 = Math.max(0, Math.min(sheet.cols.length - colsSpan, dragState.c1 + dc));
     dragState.destR1 = destR1;
     dragState.destC1 = destC1;
-    for (let r = destR1; r < destR1 + rowsSpan; r++) {
+    dragState.insertMode = insertMode;
+    if (insertMode === 'swap') {
+      for (let r = destR1; r < destR1 + rowsSpan; r++) {
+        for (let c = destC1; c < destC1 + colsSpan; c++) {
+          const targetTd = notebookTable.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+          if (targetTd) targetTd.classList.add('cell-move-target');
+        }
+      }
+    } else {
+      const cls = insertMode === 'before' ? 'cell-insert-top' : 'cell-insert-bottom';
       for (let c = destC1; c < destC1 + colsSpan; c++) {
-        const targetTd = notebookTable.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
-        if (targetTd) targetTd.classList.add('cell-move-target');
+        const targetTd = notebookTable.querySelector(`td[data-r="${hr}"][data-c="${c}"]`);
+        if (targetTd) targetTd.classList.add(cls);
       }
     }
   }
 
   function finishCellMove() {
     hideColGhost();
-    notebookTable.querySelectorAll('td.cell-move-target').forEach(el => el.classList.remove('cell-move-target'));
+    notebookTable.querySelectorAll('td.cell-move-target, td.cell-insert-top, td.cell-insert-bottom').forEach(el => {
+      el.classList.remove('cell-move-target', 'cell-insert-top', 'cell-insert-bottom');
+    });
     if (!dragState || dragState.mode !== 'cell-move') return;
-    const { r1, r2, c1, c2, destR1, destC1 } = dragState;
+    const { r1, r2, c1, c2, destR1, destC1, insertMode } = dragState;
     dragState = null;
-    if (destR1 === undefined || destC1 === undefined || (destR1 === r1 && destC1 === c1)) return;
-    pushUndo();
+    if (destR1 === undefined || destC1 === undefined) return;
+    if ((insertMode || 'swap') === 'swap' && destR1 === r1 && destC1 === c1) return;
     const rowsSpan = r2 - r1 + 1;
     const colsSpan = c2 - c1 + 1;
+    if (insertMode === 'before' || insertMode === 'after') {
+      const insertAt = insertMode === 'after' ? destR1 + 1 : destR1;
+      if (destC1 === c1 && insertAt >= r1 && insertAt <= r2 + 1) return;
+      pushUndo();
+      if (destC1 === c1) {
+        for (let c = 0; c < colsSpan; c++) {
+          const col = sheet.cols[c1 + c];
+          if (!col) continue;
+          const vals = sheet.rows.map(r => (r.vals && r.vals[col.id] !== undefined) ? r.vals[col.id] : (col.type === 'op' ? '+' : ''));
+          const moving = vals.slice(r1, r2 + 1);
+          const remaining = vals.filter((_, idx) => idx < r1 || idx > r2);
+          let beforeCount = 0;
+          for (let i = 0; i < insertAt; i++) {
+            if (i < r1 || i > r2) beforeCount++;
+          }
+          remaining.splice(beforeCount, 0, ...moving);
+          remaining.forEach((v, idx) => {
+            if (!sheet.rows[idx].vals) sheet.rows[idx].vals = {};
+            sheet.rows[idx].vals[col.id] = v;
+          });
+        }
+        let beforeCount = 0;
+        for (let i = 0; i < insertAt; i++) {
+          if (i < r1 || i > r2) beforeCount++;
+        }
+        selRange = { r1: beforeCount, r2: beforeCount + rowsSpan - 1, c1, c2, mode: 'cell' };
+      } else {
+        for (let c = 0; c < colsSpan; c++) {
+          const sCol = sheet.cols[c1 + c];
+          const dCol = sheet.cols[destC1 + c];
+          if (!sCol || !dCol) continue;
+          const sVals = sheet.rows.map(r => (r.vals && r.vals[sCol.id] !== undefined) ? r.vals[sCol.id] : (sCol.type === 'op' ? '+' : ''));
+          const moving = sVals.slice(r1, r2 + 1);
+          const sRem = sVals.filter((_, idx) => idx < r1 || idx > r2);
+          while (sRem.length < sheet.rows.length) sRem.push(sCol.type === 'op' ? '+' : '');
+          sRem.forEach((v, idx) => {
+            if (!sheet.rows[idx].vals) sheet.rows[idx].vals = {};
+            sheet.rows[idx].vals[sCol.id] = v;
+          });
+          const dVals = sheet.rows.map(r => (r.vals && r.vals[dCol.id] !== undefined) ? r.vals[dCol.id] : (dCol.type === 'op' ? '+' : ''));
+          dVals.splice(insertAt, 0, ...moving);
+          while (sheet.rows.length < dVals.length) {
+            const emptyVals = {};
+            sheet.cols.forEach(col => { emptyVals[col.id] = col.type === 'op' ? '+' : ''; });
+            sheet.rows.push({ vals: emptyVals });
+          }
+          dVals.forEach((v, idx) => {
+            if (!sheet.rows[idx].vals) sheet.rows[idx].vals = {};
+            sheet.rows[idx].vals[dCol.id] = v;
+          });
+        }
+        selRange = { r1: insertAt, r2: insertAt + rowsSpan - 1, c1: destC1, c2: destC1 + colsSpan - 1, mode: 'cell' };
+      }
+      saveSheet();
+      renderTable();
+      showToast('줄 사이에 끼워 옮겼어요');
+      return;
+    }
+    pushUndo();
     while (sheet.rows.length < destR1 + rowsSpan) {
       const vals = {};
       sheet.cols.forEach(col => { vals[col.id] = col.type === 'op' ? '+' : ''; });

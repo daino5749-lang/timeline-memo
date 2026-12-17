@@ -1,4 +1,4 @@
-const CACHE_NAME = 'money-calc-v46';
+const CACHE_NAME = 'money-calc-v47';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', (event) => {
