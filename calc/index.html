@@ -196,12 +196,21 @@
     color: var(--theme);
   }
   .notebook-table thead th.gutter-hdr {
-    width: 32px;
-    min-width: 32px;
+    width: 34px;
+    min-width: 34px;
     padding: 0;
-    cursor: default;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
     border-right: 1px solid var(--margin-line);
     box-shadow: inset -4px 0 0 0 var(--paper), inset -5px 0 0 0 var(--margin-line);
+    user-select: none;
+  }
+  .notebook-table thead th.gutter-hdr:hover { color: var(--theme); }
+  .notebook-table thead th.col-selected {
+    background: var(--theme-soft);
+    color: var(--theme);
   }
   .notebook-table thead th.op-hdr {
     width: 44px;
@@ -237,11 +246,83 @@
     background: transparent;
   }
   .notebook-table tbody td.gutter-cell {
-    width: 32px;
-    min-width: 32px;
+    width: 34px;
+    min-width: 34px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+    padding-right: 5px;
     border-right: 1px solid var(--margin-line);
     box-shadow: inset -4px 0 0 0 var(--paper), inset -5px 0 0 0 var(--margin-line);
   }
+  .notebook-table tbody td.gutter-cell.row-selected {
+    background: var(--theme);
+    color: var(--theme-text);
+  }
+  .notebook-table tbody td.cell-selected {
+    background: var(--theme-soft);
+    box-shadow: inset 0 0 0 1.5px var(--theme);
+  }
+
+  /* Selection Action Bar */
+  .sel-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--paper-2);
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .sel-bar.open { display: flex; }
+  .sel-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .sel-badge {
+    font-weight: 700;
+    color: var(--theme);
+    white-space: nowrap;
+  }
+  .sel-stats {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .sel-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .sel-btn {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sel-btn.danger {
+    color: var(--danger);
+    border-color: rgba(217, 72, 95, 0.35);
+    background: rgba(217, 72, 95, 0.08);
+  }
+  .sel-btn:active { transform: scale(0.95); }
   .notebook-table tbody td.op-cell {
     width: 44px;
     min-width: 44px;
@@ -785,6 +866,18 @@
       <div class="ptr-indicator" id="ptrIndicator">↓ 당겨서 새로고침</div>
       <table class="notebook-table" id="notebookTable"></table>
     </div>
+    <div class="sel-bar" id="selBar">
+      <div class="sel-info">
+        <span class="sel-badge" id="selBadge"></span>
+        <span class="sel-stats" id="selStats"></span>
+      </div>
+      <div class="sel-actions">
+        <button class="sel-btn" id="selClearBtn">비우기</button>
+        <button class="sel-btn danger" id="selDelRowsBtn">행 삭제</button>
+        <button class="sel-btn danger" id="selDelColsBtn">열 삭제</button>
+        <button class="sel-btn" id="selCloseBtn">✕</button>
+      </div>
+    </div>
     <footer class="total-bar">
       <div class="total-left">
         <span>Total</span>
@@ -1236,6 +1329,152 @@
     }
   }
 
+  const selBar = document.getElementById('selBar');
+  const selBadge = document.getElementById('selBadge');
+  const selStats = document.getElementById('selStats');
+  const selClearBtn = document.getElementById('selClearBtn');
+  const selDelRowsBtn = document.getElementById('selDelRowsBtn');
+  const selDelColsBtn = document.getElementById('selDelColsBtn');
+  const selCloseBtn = document.getElementById('selCloseBtn');
+
+  let selRange = null; // { r1, r2, c1, c2, mode: 'cell'|'row'|'col' }
+  let dragState = null;
+
+  function normSel(s) {
+    if (!s) return null;
+    return {
+      r1: Math.min(s.r1, s.r2),
+      r2: Math.max(s.r1, s.r2),
+      c1: Math.min(s.c1, s.c2),
+      c2: Math.max(s.c1, s.c2),
+      mode: s.mode
+    };
+  }
+
+  function clearSelection() {
+    selRange = null;
+    applySelectionUI();
+  }
+
+  function applySelectionUI() {
+    const s = normSel(selRange);
+    notebookTable.querySelectorAll('td.cell-selected').forEach(el => el.classList.remove('cell-selected'));
+    notebookTable.querySelectorAll('td.row-selected').forEach(el => el.classList.remove('row-selected'));
+    notebookTable.querySelectorAll('th.col-selected').forEach(el => el.classList.remove('col-selected'));
+
+    if (!s || sheet.rows.length === 0 || sheet.cols.length === 0) {
+      selBar.classList.remove('open');
+      return;
+    }
+
+    const r1 = Math.max(0, Math.min(s.r1, sheet.rows.length - 1));
+    const r2 = Math.max(0, Math.min(s.r2, sheet.rows.length - 1));
+    const c1 = Math.max(0, Math.min(s.c1, sheet.cols.length - 1));
+    const c2 = Math.max(0, Math.min(s.c2, sheet.cols.length - 1));
+
+    let numSum = 0;
+    let numCount = 0;
+
+    for (let r = r1; r <= r2; r++) {
+      if (s.mode === 'row' || (c1 === 0 && c2 === sheet.cols.length - 1)) {
+        const g = notebookTable.querySelector(`tbody tr:nth-child(${r + 1}) td.gutter-cell`);
+        if (g) g.classList.add('row-selected');
+      }
+      for (let c = c1; c <= c2; c++) {
+        const td = notebookTable.querySelector(`tbody td[data-r="${r}"][data-c="${c}"]`);
+        if (td) td.classList.add('cell-selected');
+        const col = sheet.cols[c];
+        if (col && col.type === 'number') {
+          const val = parseNum(sheet.rows[r].vals[col.id]);
+          if (val !== null) {
+            numSum += val;
+            numCount++;
+          }
+        }
+      }
+    }
+
+    if (s.mode === 'col' || (r1 === 0 && r2 === sheet.rows.length - 1)) {
+      for (let c = c1; c <= c2; c++) {
+        const th = notebookTable.querySelector(`thead th[data-c="${c}"]`);
+        if (th) th.classList.add('col-selected');
+      }
+    }
+
+    const rowCnt = r2 - r1 + 1;
+    const colCnt = c2 - c1 + 1;
+    if (s.mode === 'row') {
+      selBadge.textContent = `${rowCnt}행 선택`;
+    } else if (s.mode === 'col') {
+      selBadge.textContent = `${colCnt}열 선택`;
+    } else {
+      selBadge.textContent = `${rowCnt}×${colCnt} 선택`;
+    }
+
+    if (numCount > 0) {
+      const avg = numSum / numCount;
+      selStats.textContent = `합계 ${formatNum(numSum)} · 평균 ${formatNum(avg)} (${numCount}개)`;
+    } else {
+      selStats.textContent = `${rowCnt * colCnt}칸`;
+    }
+
+    selDelRowsBtn.style.display = (s.mode === 'row' || (c1 === 0 && c2 === sheet.cols.length - 1)) ? '' : 'none';
+    selDelColsBtn.style.display = (s.mode === 'col' || (r1 === 0 && r2 === sheet.rows.length - 1)) ? '' : 'none';
+    selBar.classList.add('open');
+  }
+
+  selCloseBtn.addEventListener('click', clearSelection);
+
+  selClearBtn.addEventListener('click', () => {
+    const s = normSel(selRange);
+    if (!s) return;
+    for (let r = s.r1; r <= s.r2; r++) {
+      for (let c = s.c1; c <= s.c2; c++) {
+        const col = sheet.cols[c];
+        if (!col || !sheet.rows[r]) continue;
+        if (col.type === 'op') sheet.rows[r].vals[col.id] = '+';
+        else sheet.rows[r].vals[col.id] = '';
+      }
+    }
+    saveSheet();
+    renderTable();
+    showToast('선택한 칸을 비웠어요');
+  });
+
+  selDelRowsBtn.addEventListener('click', () => {
+    const s = normSel(selRange);
+    if (!s) return;
+    const delCount = s.r2 - s.r1 + 1;
+    if (delCount >= sheet.rows.length) {
+      sheet.rows = [{ op: '+', vals: {} }];
+    } else {
+      sheet.rows.splice(s.r1, delCount);
+    }
+    selRange = null;
+    saveSheet();
+    renderTable();
+    showToast(`${delCount}행을 삭제했어요`);
+  });
+
+  selDelColsBtn.addEventListener('click', () => {
+    const s = normSel(selRange);
+    if (!s) return;
+    const delCount = s.c2 - s.c1 + 1;
+    if (sheet.cols.length - delCount < 1) {
+      showToast('최소 1개 열은 남겨야 해요');
+      return;
+    }
+    const removed = sheet.cols.splice(s.c1, delCount);
+    sheet.rows.forEach(r => {
+      if (!r.vals) return;
+      removed.forEach(c => delete r.vals[c.id]);
+    });
+    selRange = null;
+    saveSheet();
+    renderTable();
+    showToast(`${delCount}열을 삭제했어요`);
+  });
+
   function renderTable() {
     applyZoomVars();
     const sMeta = getActiveMeta();
@@ -1249,7 +1488,7 @@
     // Colgroup for strict fixed-layout widths on iOS WebKit
     const colgroup = document.createElement('colgroup');
     const cgGutter = document.createElement('col');
-    cgGutter.style.width = '32px';
+    cgGutter.style.width = '34px';
     colgroup.appendChild(cgGutter);
     sheet.cols.forEach(col => {
       const cg = document.createElement('col');
@@ -1268,11 +1507,22 @@
 
     const gHdr = document.createElement('th');
     gHdr.className = 'gutter-hdr';
+    gHdr.textContent = '#';
+    gHdr.title = '전체 선택/해제';
+    gHdr.addEventListener('click', () => {
+      if (selRange && selRange.r1 === 0 && selRange.r2 === sheet.rows.length - 1 && selRange.c1 === 0 && selRange.c2 === sheet.cols.length - 1) {
+        clearSelection();
+      } else {
+        selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: 0, c2: Math.max(0, sheet.cols.length - 1), mode: 'cell' };
+        applySelectionUI();
+      }
+    });
     hRow.appendChild(gHdr);
 
     sheet.cols.forEach((col, cIdx) => {
       const th = document.createElement('th');
       th.dataset.colId = col.id;
+      th.dataset.c = cIdx;
       const inner = document.createElement('div');
       inner.className = 'th-inner' + (col.type === 'op' ? ' center' : (col.type === 'number' ? ' right' : ''));
       const lbl = document.createElement('span');
@@ -1311,8 +1561,39 @@
       inner.appendChild(lbl);
       inner.appendChild(delColBtn);
       th.appendChild(inner);
-      th.title = '눌러서 열 설정';
-      th.addEventListener('click', () => openColModal(cIdx));
+      th.title = '눌러서 열 설정 · 드래그로 열 선택';
+      let thHoldTimer = null;
+      let thDragged = false;
+      th.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.del-col-btn')) return;
+        thDragged = false;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const beginColDrag = () => {
+          thDragged = true;
+          dragState = { mode: 'col', startC: cIdx };
+          selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: cIdx, c2: cIdx, mode: 'col' };
+          applySelectionUI();
+        };
+        if (e.pointerType === 'mouse') {
+          dragState = { mode: 'col-pending', startC: cIdx, startX, startY };
+        } else {
+          thHoldTimer = setTimeout(beginColDrag, 240);
+          const cancelHold = (ev) => {
+            if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) {
+              clearTimeout(thHoldTimer);
+            }
+          };
+          th.addEventListener('pointermove', cancelHold, { once: true });
+          th.addEventListener('pointerup', () => clearTimeout(thHoldTimer), { once: true });
+          th.addEventListener('pointercancel', () => clearTimeout(thHoldTimer), { once: true });
+        }
+      });
+      th.addEventListener('click', (e) => {
+        if (e.target.closest('.del-col-btn')) return;
+        if (thDragged) { thDragged = false; return; }
+        openColModal(cIdx);
+      });
       hRow.appendChild(th);
     });
 
@@ -1330,17 +1611,28 @@
 
       const gCell = document.createElement('td');
       gCell.className = 'gutter-cell';
+      gCell.dataset.r = rIdx;
+      gCell.textContent = String(rIdx + 1);
+      gCell.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragState = { mode: 'row', startR: rIdx };
+        selRange = { r1: rIdx, r2: rIdx, c1: 0, c2: Math.max(0, sheet.cols.length - 1), mode: 'row' };
+        applySelectionUI();
+      });
       tr.appendChild(gCell);
 
       sheet.cols.forEach((col, cIdx) => {
         if (col.type === 'op') {
           const opTd = document.createElement('td');
           opTd.className = 'op-cell';
+          opTd.dataset.r = rIdx;
+          opTd.dataset.c = cIdx;
           const opVal = (row.vals && row.vals[col.id]) || '+';
           const opBtn = document.createElement('button');
           opBtn.className = 'op-btn';
           opBtn.textContent = opSymbol(opVal);
           opBtn.addEventListener('click', () => {
+            if (dragState && dragState.didDrag) return;
             activeOpTarget = { rIdx, colId: col.id };
             opOverlay.querySelectorAll('.op-choice').forEach(btn => {
               btn.classList.toggle('active', btn.dataset.op === opVal);
@@ -1353,6 +1645,8 @@
         }
 
         const td = document.createElement('td');
+        td.dataset.r = rIdx;
+        td.dataset.c = cIdx;
         const inp = document.createElement('input');
         inp.type = 'text';
         inp.size = 1;
@@ -1425,7 +1719,104 @@
       }
     };
     updateTotalBar();
+    applySelectionUI();
   }
+
+  let cellHoldTimer = null;
+  notebookTable.addEventListener('pointerdown', (e) => {
+    const td = e.target.closest('td[data-r][data-c]');
+    if (!td) return;
+    const r = Number(td.dataset.r);
+    const c = Number(td.dataset.c);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    if (e.pointerType === 'mouse') {
+      dragState = { mode: 'cell-pending', startR: r, startC: c, startX, startY, didDrag: false };
+    } else {
+      clearTimeout(cellHoldTimer);
+      cellHoldTimer = setTimeout(() => {
+        dragState = { mode: 'cell', startR: r, startC: c, didDrag: true };
+        selRange = { r1: r, r2: r, c1: c, c2: c, mode: 'cell' };
+        applySelectionUI();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      }, 240);
+    }
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!dragState) {
+      if (cellHoldTimer) {
+        // touch moved before hold completed -> allow normal scroll
+        clearTimeout(cellHoldTimer);
+        cellHoldTimer = null;
+      }
+      return;
+    }
+    if (dragState.mode === 'cell-pending') {
+      if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+        dragState.mode = 'cell';
+        dragState.didDrag = true;
+        selRange = { r1: dragState.startR, r2: dragState.startR, c1: dragState.startC, c2: dragState.startC, mode: 'cell' };
+        applySelectionUI();
+      } else {
+        return;
+      }
+    }
+    if (dragState.mode === 'col-pending') {
+      if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+        dragState.mode = 'col';
+        dragState.didDrag = true;
+        selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: dragState.startC, c2: dragState.startC, mode: 'col' };
+        applySelectionUI();
+      } else {
+        return;
+      }
+    }
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (!el) return;
+    if (dragState.mode === 'row') {
+      const g = el.closest('td.gutter-cell[data-r]');
+      const tr = el.closest('tbody tr');
+      let targetR = g ? Number(g.dataset.r) : null;
+      if (targetR === null && tr) {
+        const tdAny = tr.querySelector('td[data-r]');
+        if (tdAny) targetR = Number(tdAny.dataset.r);
+      }
+      if (targetR !== null) {
+        selRange = { r1: dragState.startR, r2: targetR, c1: 0, c2: Math.max(0, sheet.cols.length - 1), mode: 'row' };
+        applySelectionUI();
+      }
+    } else if (dragState.mode === 'col') {
+      const th = el.closest('thead th[data-c]');
+      const td = el.closest('td[data-c]');
+      const targetC = th ? Number(th.dataset.c) : (td ? Number(td.dataset.c) : null);
+      if (targetC !== null) {
+        selRange = { r1: 0, r2: Math.max(0, sheet.rows.length - 1), c1: dragState.startC, c2: targetC, mode: 'col' };
+        applySelectionUI();
+      }
+    } else if (dragState.mode === 'cell') {
+      const td = el.closest('td[data-r][data-c]');
+      if (td) {
+        selRange = { r1: dragState.startR, r2: Number(td.dataset.r), c1: dragState.startC, c2: Number(td.dataset.c), mode: 'cell' };
+        applySelectionUI();
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('pointerup', () => {
+    clearTimeout(cellHoldTimer);
+    cellHoldTimer = null;
+    if (dragState && dragState.didDrag) {
+      setTimeout(() => { dragState = null; }, 50);
+    } else {
+      dragState = null;
+    }
+  });
+  document.addEventListener('pointercancel', () => {
+    clearTimeout(cellHoldTimer);
+    cellHoldTimer = null;
+    dragState = null;
+  });
 
   function renderSheetsList() {
     sheetsList.innerHTML = '';
