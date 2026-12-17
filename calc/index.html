@@ -1130,6 +1130,7 @@
         <span class="sel-stats" id="selStats"></span>
       </div>
       <div class="sel-actions">
+        <button class="sel-btn" id="selMergeBtn">병합</button>
         <button class="sel-btn" id="selClearBtn">비우기</button>
         <button class="sel-btn danger" id="selDelRowsBtn">행 삭제</button>
         <button class="sel-btn danger" id="selDelColsBtn">열 삭제</button>
@@ -1776,6 +1777,7 @@
   const selBar = document.getElementById('selBar');
   const selBadge = document.getElementById('selBadge');
   const selStats = document.getElementById('selStats');
+  const selMergeBtn = document.getElementById('selMergeBtn');
   const selClearBtn = document.getElementById('selClearBtn');
   const selDelRowsBtn = document.getElementById('selDelRowsBtn');
   const selDelColsBtn = document.getElementById('selDelColsBtn');
@@ -1888,12 +1890,61 @@
       selStats.textContent = `${rowCnt * colCnt}칸`;
     }
 
+    const merges = Array.isArray(sheet.merges) ? sheet.merges : [];
+    const hasOverlapMerge = merges.some(m => !(m.r2 < r1 || m.r1 > r2 || m.c2 < c1 || m.c1 > c2));
+    const isMulti = (r2 > r1 || c2 > c1);
+    if (hasOverlapMerge) {
+      selMergeBtn.style.display = '';
+      selMergeBtn.textContent = '병합 해제';
+    } else if (isMulti) {
+      selMergeBtn.style.display = '';
+      selMergeBtn.textContent = '병합';
+    } else {
+      selMergeBtn.style.display = 'none';
+    }
+
     selDelRowsBtn.style.display = (s.mode === 'row' || (c1 === 0 && c2 === sheet.cols.length - 1)) ? '' : 'none';
     selDelColsBtn.style.display = (s.mode === 'col' || (r1 === 0 && r2 === sheet.rows.length - 1)) ? '' : 'none';
     selBar.classList.add('open');
   }
 
   selCloseBtn.addEventListener('click', clearSelection);
+
+  selMergeBtn.addEventListener('click', () => {
+    const s = normSel(selRange);
+    if (!s) return;
+    if (!Array.isArray(sheet.merges)) sheet.merges = [];
+    const overlapIdx = sheet.merges.findIndex(m => !(m.r2 < s.r1 || m.r1 > s.r2 || m.c2 < s.c1 || m.c1 > s.c2));
+    pushUndo();
+    if (overlapIdx >= 0) {
+      sheet.merges = sheet.merges.filter(m => (m.r2 < s.r1 || m.r1 > s.r2 || m.c2 < s.c1 || m.c1 > s.c2));
+      saveSheet();
+      renderTable();
+      showToast('셀 병합을 해제했어요');
+      return;
+    }
+    if (s.r2 === s.r1 && s.c2 === s.c1) return;
+    let firstVal = '';
+    for (let r = s.r1; r <= s.r2; r++) {
+      for (let c = s.c1; c <= s.c2; c++) {
+        const col = sheet.cols[c];
+        if (!col || col.type === 'op') continue;
+        const v = sheet.rows[r] && sheet.rows[r].vals ? sheet.rows[r].vals[col.id] : '';
+        if (v !== '' && v !== undefined && firstVal === '') firstVal = v;
+        if (sheet.rows[r] && sheet.rows[r].vals) sheet.rows[r].vals[col.id] = '';
+      }
+    }
+    const anchorCol = sheet.cols[s.c1];
+    if (anchorCol && sheet.rows[s.r1]) {
+      if (!sheet.rows[s.r1].vals) sheet.rows[s.r1].vals = {};
+      sheet.rows[s.r1].vals[anchorCol.id] = firstVal;
+    }
+    sheet.merges.push({ r1: s.r1, r2: s.r2, c1: s.c1, c2: s.c2 });
+    selRange = { r1: s.r1, r2: s.r1, c1: s.c1, c2: s.c1, mode: 'cell' };
+    saveSheet();
+    renderTable();
+    showToast('선택한 셀을 병합했어요');
+  });
 
   selClearBtn.addEventListener('click', () => {
     const s = normSel(selRange);
@@ -2205,7 +2256,11 @@
       tr.appendChild(gCell);
 
       sheet.cols.forEach((col, cIdx) => {
-        if (col.type === 'op') {
+        const merges = Array.isArray(sheet.merges) ? sheet.merges : [];
+        const coveredBy = merges.find(m => rIdx >= m.r1 && rIdx <= m.r2 && cIdx >= m.c1 && cIdx <= m.c2);
+        if (coveredBy && (rIdx !== coveredBy.r1 || cIdx !== coveredBy.c1)) return;
+        const mergeAnchor = (coveredBy && rIdx === coveredBy.r1 && cIdx === coveredBy.c1) ? coveredBy : null;
+        if (col.type === 'op' && !mergeAnchor) {
           const opTd = document.createElement('td');
           opTd.className = 'op-cell';
           opTd.dataset.r = rIdx;
@@ -2230,6 +2285,10 @@
         const td = document.createElement('td');
         td.dataset.r = rIdx;
         td.dataset.c = cIdx;
+        if (mergeAnchor) {
+          td.rowSpan = mergeAnchor.r2 - mergeAnchor.r1 + 1;
+          td.colSpan = mergeAnchor.c2 - mergeAnchor.c1 + 1;
+        }
 
         const view = document.createElement('div');
         view.className = 'cell-view' + (col.type === 'number' ? ' num' : '');
