@@ -424,6 +424,35 @@
     border-right: none;
   }
 
+  .cell-view {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-family: var(--app-font, 'Pretendard', -apple-system, sans-serif);
+    font-size: var(--cell-fs, 15px);
+    font-weight: var(--cell-fw, 400);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+  }
+  .cell-view.num {
+    justify-content: flex-end;
+    font-family: var(--app-font, 'JetBrains Mono', 'Pretendard', monospace);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--num-fw, 700);
+  }
+  .cell-view.placeholder {
+    color: var(--text-muted);
+    opacity: 0.4;
+  }
   .cell-input {
     width: 100%;
     min-width: 0;
@@ -1563,6 +1592,10 @@
 
     const rowCnt = r2 - r1 + 1;
     const colCnt = c2 - c1 + 1;
+    if (s.mode === 'cell' && rowCnt === 1 && colCnt === 1) {
+      selBar.classList.remove('open');
+      return;
+    }
     if (s.mode === 'row') {
       selBadge.textContent = `${rowCnt}행 선택`;
     } else if (s.mode === 'col') {
@@ -1903,42 +1936,85 @@
         const td = document.createElement('td');
         td.dataset.r = rIdx;
         td.dataset.c = cIdx;
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.size = 1;
-        inp.disabled = moveMode;
-        inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
-        inp.style.fontFamily = getFontStack(meta.font || 'Pretendard');
 
-        if (col.type === 'number') {
-          inp.inputMode = 'decimal';
-          inp.placeholder = '0';
-          const parsed = parseNum(row.vals[col.id]);
-          inp.value = parsed !== null ? parsed.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
-          inp.addEventListener('focus', () => {
+        const view = document.createElement('div');
+        view.className = 'cell-view' + (col.type === 'number' ? ' num' : '');
+        view.style.fontFamily = getFontStack(meta.font || 'Pretendard');
+
+        const refreshCellView = () => {
+          const rawVal = (sheet.rows[rIdx] && sheet.rows[rIdx].vals && sheet.rows[rIdx].vals[col.id]) || '';
+          if (col.type === 'number') {
+            const parsed = parseNum(rawVal);
+            if (parsed !== null) {
+              view.textContent = parsed.toLocaleString('ko-KR', { maximumFractionDigits: 4 });
+              view.classList.remove('placeholder');
+            } else {
+              view.textContent = '0';
+              view.classList.add('placeholder');
+            }
+          } else {
+            if (rawVal) {
+              view.textContent = rawVal;
+              view.classList.remove('placeholder');
+            } else {
+              view.textContent = (rIdx === 0 && cIdx === 0) ? '예: 월세' : '';
+              view.classList.add('placeholder');
+            }
+          }
+        };
+        refreshCellView();
+
+        td.addEventListener('click', (e) => {
+          if (moveMode) return;
+          if (dragState && dragState.didDrag) return;
+          if (td.querySelector('input')) return;
+          const s = normSel(selRange);
+          const isSameSingleCell = s && s.mode === 'cell' && s.r1 === rIdx && s.r2 === rIdx && s.c1 === cIdx && s.c2 === cIdx;
+          if (!isSameSingleCell) {
+            selRange = { r1: rIdx, r2: rIdx, c1: cIdx, c2: cIdx, mode: 'cell' };
+            applySelectionUI();
+            return;
+          }
+          // Second tap on selected cell -> open input editor
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.size = 1;
+          inp.className = 'cell-input' + (col.type === 'number' ? ' num' : '');
+          inp.style.fontFamily = getFontStack(meta.font || 'Pretendard');
+          if (col.type === 'number') {
+            inp.inputMode = 'decimal';
+            inp.placeholder = '0';
             const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
             inp.value = raw !== null ? String(raw) : '';
-          });
-          inp.addEventListener('input', () => {
-            sheet.rows[rIdx].vals[col.id] = inp.value.replace(/[^0-9.\-]/g, '');
-            saveSheet();
-            updateTotalBar();
+            inp.addEventListener('input', () => {
+              sheet.rows[rIdx].vals[col.id] = inp.value.replace(/[^0-9.\-]/g, '');
+              saveSheet();
+              updateTotalBar();
+              updateColHeaderWidth(col.id);
+            });
+          } else {
+            inp.placeholder = (rIdx === 0 && cIdx === 0) ? '예: 월세' : '';
+            inp.value = sheet.rows[rIdx].vals[col.id] || '';
+            inp.addEventListener('input', () => {
+              sheet.rows[rIdx].vals[col.id] = inp.value;
+              saveSheet();
+              updateColHeaderWidth(col.id);
+            });
+          }
+          const finishEdit = () => {
+            inp.remove();
+            view.style.display = 'flex';
+            refreshCellView();
             updateColHeaderWidth(col.id);
+          };
+          inp.addEventListener('blur', finishEdit, { once: true });
+          inp.addEventListener('keydown', (ke) => {
+            if (ke.key === 'Enter') inp.blur();
           });
-          inp.addEventListener('blur', () => {
-            const raw = parseNum(sheet.rows[rIdx].vals[col.id]);
-            inp.value = raw !== null ? raw.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) : '';
-            updateColHeaderWidth(col.id);
-          });
-        } else {
-          inp.placeholder = rIdx === 0 && cIdx === 0 ? '예: 월세' : '';
-          inp.value = row.vals[col.id] || '';
-          inp.addEventListener('input', () => {
-            sheet.rows[rIdx].vals[col.id] = inp.value;
-            saveSheet();
-            updateColHeaderWidth(col.id);
-          });
-        }
+          view.style.display = 'none';
+          td.appendChild(inp);
+          inp.focus();
+        });
 
       td.addEventListener('touchstart', (e) => {
         if (!moveMode) return;
@@ -1958,7 +2034,7 @@
           : [rIdx];
         dragState = { mode: 'row-move', fromR: rIdx, fromRows: rowsToMove, toR: rIdx, insertAfter: false, startX: e.clientX, startY: e.clientY, moved: false };
       });
-      td.appendChild(inp);
+      td.appendChild(view);
       tr.appendChild(td);
       });
 
