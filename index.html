@@ -5977,8 +5977,32 @@
     const frame = document.getElementById('calcAppFrame');
     const closeBtn = document.getElementById('calcAppCloseBtn');
     if (!overlay || !frame || !closeBtn) return;
+    const isWebHost = location.protocol === 'https:' && /(^|\.)github\.io$/.test(location.hostname);
+    let calcLoading = false;
+    function loadInlineCalc() {
+      return new Promise((resolve, reject) => {
+        if (window.__MEMO_CALC_HTML) { resolve(window.__MEMO_CALC_HTML); return; }
+        const s = document.createElement('script');
+        s.src = './calc-inline.js';
+        s.onload = () => window.__MEMO_CALC_HTML ? resolve(window.__MEMO_CALC_HTML) : reject(new Error('no calc html'));
+        s.onerror = () => reject(new Error('calc inline load failed'));
+        document.head.appendChild(s);
+      });
+    }
+    function ensureCalcLoaded() {
+      if (frame.getAttribute('src') || frame.getAttribute('srcdoc')) return;
+      if (isWebHost) { frame.src = './calc/index.html'; return; }
+      if (calcLoading) return;
+      calcLoading = true;
+      // 피클 미니앱은 하위 폴더 html 파일을 함께 싣지 못해 같은 내용을 srcdoc으로 띄운다.
+      loadInlineCalc().then((html) => {
+        frame.srcdoc = html;
+      }).catch(() => {
+        frame.src = './calc/index.html';
+      }).finally(() => { calcLoading = false; });
+    }
     window.openCalcApp = () => {
-      if (!frame.getAttribute('src')) frame.src = './calc/index.html';
+      ensureCalcLoaded();
       overlay.classList.add('open');
     };
     function closeCalcApp() {
