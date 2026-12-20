@@ -1007,6 +1007,66 @@
     width: 100%; max-width: 310px; background: #2f2f32; border-radius: 18px; padding: 20px;
     box-shadow: 0 16px 40px rgba(0,0,0,0.5);
   }
+  /* App-in-App: Money Calculator Overlay */
+  .calc-app-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 960;
+    display: none;
+    flex-direction: column;
+    background: #f6f4f5;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .calc-app-overlay.open { display: flex; animation: emoSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+  .calc-app-topbar {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    padding: 0 12px;
+    background: #efecef;
+    border-bottom: 1px solid #e4dfe1;
+    color: #1f1b1d;
+  }
+  .calc-app-title { font-size: 15px; font-weight: 700; }
+  .calc-app-close {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 12px 0 8px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: #1f1b1d;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .calc-app-close:active { background: rgba(0,0,0,0.07); }
+  .calc-app-frame {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border: none;
+    display: block;
+    background: #fcfbfa;
+  }
+  @media (prefers-color-scheme: dark) {
+    .calc-app-overlay { background: #141213; }
+    .calc-app-topbar { background: #221e20; border-bottom-color: #2d272a; color: #f3edf0; }
+    .calc-app-close { color: #f3edf0; }
+    .calc-app-close:active { background: rgba(255,255,255,0.1); }
+    .calc-app-frame { background: #1b181a; }
+  }
   .fab-add {
     pointer-events: auto;
     width: 40px;
@@ -1655,6 +1715,15 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- App-in-App: Money Calculator Overlay -->
+<div class="calc-app-overlay" id="calcAppOverlay">
+  <div class="calc-app-topbar">
+    <button class="calc-app-close" id="calcAppCloseBtn" type="button" title="Memo로 돌아가기">✕ Memo로 돌아가기</button>
+    <span class="calc-app-title">🧮 돈 계산기</span>
+  </div>
+  <iframe class="calc-app-frame" id="calcAppFrame" title="돈 계산기"></iframe>
 </div>
 
 <div class="confirm-backdrop" id="confirmModal">
@@ -4671,6 +4740,18 @@
       }
       }
       main.appendChild(card6);
+
+      const calcCard = document.createElement('div');
+      calcCard.className = 'panel-card';
+      calcCard.style.cssText = 'display:flex;align-items:center;justify-content:space-between;cursor:pointer;';
+      calcCard.innerHTML = `
+        <div>
+          <div class="panel-title" style="margin-bottom:3px;">🧮 돈 계산기</div>
+          <div style="font-size:12px;color:var(--text-muted);">표·fx 수식으로 빠르게 돈 계산하기</div>
+        </div>
+      `;
+      calcCard.addEventListener('click', () => { if (window.openCalcApp) window.openCalcApp(); });
+      main.appendChild(calcCard);
     }
   }
 
@@ -5888,6 +5969,22 @@
         });
       }, dropWait);
     });
+  })();
+
+  // App-in-App: Money Calculator Logic
+  (function initCalcApp() {
+    const overlay = document.getElementById('calcAppOverlay');
+    const frame = document.getElementById('calcAppFrame');
+    const closeBtn = document.getElementById('calcAppCloseBtn');
+    if (!overlay || !frame || !closeBtn) return;
+    window.openCalcApp = () => {
+      if (!frame.getAttribute('src')) frame.src = './calc/index.html';
+      overlay.classList.add('open');
+    };
+    function closeCalcApp() {
+      overlay.classList.remove('open');
+    }
+    closeBtn.addEventListener('click', closeCalcApp);
   })();
 
   try { dedupeDuplicateMemos(); } catch {}
