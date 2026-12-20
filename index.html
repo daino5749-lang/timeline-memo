@@ -5989,13 +5989,27 @@
         document.head.appendChild(s);
       });
     }
+    function loadFontParts() {
+      if (Array.isArray(window.__MEMOCALC_FONT_PARTS) && window.__MEMOCALC_FONT_PARTS.length >= 2 && window.__MEMOCALC_FONT_PARTS[0] && window.__MEMOCALC_FONT_PARTS[1]) {
+        return Promise.resolve();
+      }
+      const load = (src) => new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('font part load failed'));
+        document.head.appendChild(s);
+      });
+      return load('./font-part-1.js').then(() => load('./font-part-2.js'));
+    }
     function ensureCalcLoaded() {
       if (frame.getAttribute('src') || frame.getAttribute('srcdoc')) return;
       if (isWebHost) { frame.src = './calc/index.html'; return; }
       if (calcLoading) return;
       calcLoading = true;
       // 피클 미니앱은 하위 폴더 html 파일을 함께 싣지 못해 같은 내용을 srcdoc으로 띄운다.
-      loadInlineCalc().then((html) => {
+      // 내장 폰트 조각도 미리 부모 창에 올려 두면 srcdoc iframe이 바로 사용할 수 있다.
+      Promise.all([loadInlineCalc(), loadFontParts().catch(() => null)]).then(([html]) => {
         frame.srcdoc = html;
       }).catch(() => {
         frame.src = './calc/index.html';
