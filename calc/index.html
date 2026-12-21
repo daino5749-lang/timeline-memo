@@ -1627,6 +1627,8 @@
   function evalFormula(raw, sObj = sheet, visited = new Set()) {
     let expr = String(raw).trim().slice(1).trim();
     if (!expr) return null;
+    // $B$1·$B1·B$1 같은 절대 참조 표기도 일반 참조와 똑같이 계산한다
+    expr = expr.replace(/\$/g, '');
     try {
       expr = expr.replace(/\b(SUM|AVG|AVERAGE|MIN|MAX|COUNT)\s*\(([^()]*)\)/gi, (_, fn, argStr) => {
         const args = argStr.split(',').map(s => s.trim()).filter(Boolean);
