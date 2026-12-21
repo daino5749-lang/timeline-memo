@@ -1950,6 +1950,11 @@
           e.stopPropagation();
           beginFillDrag(e.clientX, e.clientY);
         });
+        // 핸들을 그냥 톡 눌렀을 때 셀 입력창이 열리지 않게 막는다
+        handle.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
         cornerTd.appendChild(handle);
       }
     }
