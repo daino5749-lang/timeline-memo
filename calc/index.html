@@ -180,17 +180,46 @@
   }
   .sel-handle {
     position: absolute;
-    right: -6px;
-    bottom: -6px;
-    width: 14px;
-    height: 14px;
+    right: -7px;
+    bottom: -7px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: var(--theme);
     border: 2px solid #fff;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.28);
-    z-index: 6;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.3);
+    z-index: 7;
     touch-action: none;
     cursor: crosshair;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  /* 채우기 핸들: 터치로도 잘 잡히도록 보이지 않는 히트 영역을 바깥쪽 위주로 넓힌다 */
+  .sel-handle::after {
+    content: '';
+    position: absolute;
+    top: -10px;
+    right: -14px;
+    bottom: -14px;
+    left: -10px;
+    border-radius: 50%;
+  }
+  .sel-handle.fill-handle {
+    right: -8px;
+    bottom: -8px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: var(--theme);
+    box-shadow: 0 0 0 1px var(--theme), 0 2px 6px rgba(0,0,0,0.28);
+  }
+  .sel-handle.fill-handle.fill-dragging {
+    transform: scale(1.22);
+    box-shadow: 0 0 0 4px var(--theme-soft), 0 2px 8px rgba(0,0,0,0.32);
+  }
+  .notebook-table tbody td.fill-target {
+    background: var(--theme-soft) !important;
+    box-shadow: inset 0 0 0 1.5px var(--theme);
   }
   .notebook-table td.cell-move-target {
     background: var(--theme-soft) !important;
@@ -1902,18 +1931,22 @@
       if (cornerTd) {
         cornerTd.style.position = 'relative';
         const handle = document.createElement('div');
-        handle.className = 'sel-handle';
+        handle.className = 'sel-handle fill-handle';
+        handle.setAttribute('role', 'button');
+        handle.setAttribute('aria-label', '자동 채우기 핸들');
+        handle.title = '끌어서 수식·값 자동 채우기';
         handle.addEventListener('touchstart', (e) => {
           if (e.cancelable) e.preventDefault();
           e.stopPropagation();
-          paperScroll.style.touchAction = 'none';
-          dragState = { mode: 'cell', startR: r1, startC: c1, didDrag: true };
+          const t = e.touches[0];
+          if (!t) return;
+          beginFillDrag(t.clientX, t.clientY);
         }, { passive: false });
         handle.addEventListener('pointerdown', (e) => {
           if (e.pointerType === 'touch') return;
           e.preventDefault();
           e.stopPropagation();
-          dragState = { mode: 'cell', startR: r1, startC: c1, didDrag: true };
+          beginFillDrag(e.clientX, e.clientY);
         });
         cornerTd.appendChild(handle);
       }
@@ -1954,6 +1987,263 @@
     selDelColsBtn.style.display = (s.mode === 'col' || (r1 === 0 && r2 === sheet.rows.length - 1)) ? '' : 'none';
     selBar.classList.add('open');
   }
+
+  // ── 자동 채우기 핸들: 수식의 상대 참조를 이동시키며 아래/위/양옆으로 값 복사 ──
+  let fillDrag = null;
+
+  function shiftFormulaRefs(formula, dRow, dCol) {
+    const src = String(formula);
+    if ((!dRow && !dCol) || !src.trim().startsWith('=')) return src;
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      // 따옴표 안의 문자열은 참조로 바꾸지 않는다
+      if (ch === '"' || ch === "'") {
+        const q = ch;
+        out += ch;
+        i++;
+        while (i < src.length) {
+          out += src[i];
+          if (src[i] === q) { i++; break; }
+          i++;
+        }
+        continue;
+      }
+      const prev = i > 0 ? src[i - 1] : '';
+      if (!/[A-Za-z0-9_$]/.test(prev)) {
+        const m = /^(\$?)([A-Za-z]+)(\$?)(\d+)/.exec(src.slice(i));
+        if (m) {
+          const colAbs = m[1] === '$';
+          const rowAbs = m[3] === '$';
+          let colIdx = letterToColIdx(m[2].toUpperCase());
+          let rowNum = parseInt(m[4], 10);
+          if (!colAbs) colIdx = Math.max(0, colIdx + dCol);
+          if (!rowAbs) rowNum = Math.max(1, rowNum + dRow);
+          out += (colAbs ? '$' : '') + colIdxToLetter(colIdx) + (rowAbs ? '$' : '') + rowNum;
+          i += m[0].length;
+          continue;
+        }
+      }
+      out += ch;
+      i++;
+    }
+    return out;
+  }
+
+  function fillSourceFor(r, c, src) {
+    const h = src.r2 - src.r1 + 1;
+    const w = src.c2 - src.c1 + 1;
+    let sr = r;
+    let sc = c;
+    if (r < src.r1) sr = src.r2 - ((src.r1 - r - 1) % h);
+    else if (r > src.r2) sr = src.r1 + ((r - src.r2 - 1) % h);
+    if (c < src.c1) sc = src.c2 - ((src.c1 - c - 1) % w);
+    else if (c > src.c2) sc = src.c1 + ((c - src.c2 - 1) % w);
+    return { sr, sc };
+  }
+
+  function fillBoxFor(src, targetR, targetC) {
+    if (targetR === null || targetR === undefined || targetC === null || targetC === undefined) return null;
+    const tr = Math.max(0, Math.min(targetR, sheet.rows.length - 1));
+    const tc = Math.max(0, Math.min(targetC, sheet.cols.length - 1));
+    const box = {
+      r1: Math.min(src.r1, tr), r2: Math.max(src.r2, tr),
+      c1: Math.min(src.c1, tc), c2: Math.max(src.c2, tc)
+    };
+    if (box.r1 === src.r1 && box.r2 === src.r2 && box.c1 === src.c1 && box.c2 === src.c2) return null;
+    return box;
+  }
+
+  function paintFillPreview(box) {
+    notebookTable.querySelectorAll('td.fill-target').forEach(el => el.classList.remove('fill-target'));
+    if (!box || !fillDrag) return;
+    const src = fillDrag.src;
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (r >= src.r1 && r <= src.r2 && c >= src.c1 && c <= src.c2) continue;
+        const td = notebookTable.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+        if (td) td.classList.add('fill-target');
+      }
+    }
+  }
+
+  function targetCellFromPoint(clientX, clientY) {
+    let r = null;
+    let c = null;
+    const el = document.elementFromPoint(clientX, clientY);
+    const td = el ? el.closest('td[data-r][data-c]') : null;
+    if (td) {
+      r = Number(td.dataset.r);
+      c = Number(td.dataset.c);
+    }
+    if (fillDrag) {
+      if (r === null && fillDrag.rowBands.length) {
+        const bands = fillDrag.rowBands;
+        if (clientY >= bands[bands.length - 1].bottom) r = bands[bands.length - 1].r;
+        else if (clientY <= bands[0].top) r = bands[0].r;
+        else {
+          const b = bands.find(x => clientY >= x.top && clientY <= x.bottom);
+          if (b) r = b.r;
+        }
+      }
+      if (c === null && fillDrag.colBands.length) {
+        const bands = fillDrag.colBands;
+        if (clientX >= bands[bands.length - 1].right) c = bands[bands.length - 1].c;
+        else if (clientX <= bands[0].left) c = bands[0].c;
+        else {
+          const b = bands.find(x => clientX >= x.left && clientX <= x.right);
+          if (b) c = b.c;
+        }
+      }
+      if (r === null) r = fillDrag.src.r2;
+      if (c === null) c = fillDrag.src.c2;
+    }
+    if (r === null || c === null) return null;
+    return { r, c };
+  }
+
+  function updateFillDrag(clientX, clientY) {
+    if (!fillDrag) return;
+    if (!fillDrag.moved && Math.hypot(clientX - fillDrag.startX, clientY - fillDrag.startY) < 4) return;
+    fillDrag.moved = true;
+    const pt = targetCellFromPoint(clientX, clientY);
+    if (!pt) return;
+    fillDrag.curR = pt.r;
+    fillDrag.curC = pt.c;
+    fillDrag.box = fillBoxFor(fillDrag.src, pt.r, pt.c);
+    paintFillPreview(fillDrag.box);
+  }
+
+  function beginFillDrag(clientX, clientY) {
+    const src = normSel(selRange);
+    if (!src || src.mode !== 'cell') return;
+    clearTimeout(cellHoldTimer);
+    cellHoldTimer = null;
+    dragState = null;
+    const rowBands = [];
+    notebookTable.querySelectorAll('tbody tr').forEach((tr, idx) => {
+      const rect = tr.getBoundingClientRect();
+      rowBands.push({ r: idx, top: rect.top, bottom: rect.bottom });
+    });
+    const colBands = [];
+    notebookTable.querySelectorAll('thead th[data-c]').forEach(th => {
+      const rect = th.getBoundingClientRect();
+      colBands.push({ c: Number(th.dataset.c), left: rect.left, right: rect.right });
+    });
+    fillDrag = {
+      src: { r1: src.r1, r2: src.r2, c1: src.c1, c2: src.c2 },
+      curR: src.r2,
+      curC: src.c2,
+      startX: clientX,
+      startY: clientY,
+      moved: false,
+      box: null,
+      rowBands,
+      colBands
+    };
+    const handle = notebookTable.querySelector('.fill-handle');
+    if (handle) handle.classList.add('fill-dragging');
+    paperScroll.style.touchAction = 'none';
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch {}
+    updateFillDrag(clientX, clientY);
+  }
+
+  function endFillDrag(commit) {
+    if (!fillDrag) return;
+    const fd = fillDrag;
+    fillDrag = null;
+    const handle = notebookTable.querySelector('.fill-handle');
+    if (handle) handle.classList.remove('fill-dragging');
+    paperScroll.style.touchAction = '';
+    notebookTable.querySelectorAll('td.fill-target').forEach(el => el.classList.remove('fill-target'));
+    if (!commit || !fd.moved) return;
+    const box = fillBoxFor(fd.src, fd.curR, fd.curC);
+    if (!box) return;
+    applyFill(fd.src, box);
+  }
+
+  function applyFill(src, box) {
+    const merges = Array.isArray(sheet.merges) ? sheet.merges : [];
+    const updates = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      if (!sheet.rows[r]) continue;
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (r >= src.r1 && r <= src.r2 && c >= src.c1 && c <= src.c2) continue;
+        const tCol = sheet.cols[c];
+        if (!tCol) continue;
+        const coveredBy = merges.find(m => r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2 && !(r === m.r1 && c === m.c1));
+        if (coveredBy) continue;
+        const { sr, sc } = fillSourceFor(r, c, src);
+        const sRow = sheet.rows[sr];
+        const sCol = sheet.cols[sc];
+        if (!sRow || !sCol) continue;
+        const rawSrc = (sRow.vals && sRow.vals[sCol.id] !== undefined) ? String(sRow.vals[sCol.id]) : (sCol.type === 'op' ? '+' : '');
+        let newVal;
+        if (tCol.type === 'op') {
+          const trimmed = rawSrc.trim();
+          newVal = ['+', '-', '*', '/'].includes(trimmed) ? trimmed : '+';
+        } else if (rawSrc.trim().startsWith('=')) {
+          newVal = shiftFormulaRefs(rawSrc, r - sr, c - sc);
+        } else {
+          newVal = rawSrc;
+        }
+        const row = sheet.rows[r];
+        const curVal = (row.vals && row.vals[tCol.id] !== undefined) ? String(row.vals[tCol.id]) : '';
+        if (curVal === newVal) continue;
+        const sType = sRow.cellTypes ? sRow.cellTypes[sCol.id] : undefined;
+        updates.push({ r, c, colId: tCol.id, newVal, sType });
+      }
+    }
+    if (!updates.length) return;
+    pushUndo();
+    for (const u of updates) {
+      const row = sheet.rows[u.r];
+      if (!row.vals) row.vals = {};
+      row.vals[u.colId] = u.newVal;
+      const tCol = sheet.cols[u.c];
+      if (tCol && tCol.type !== 'op') {
+        if (u.sType) {
+          if (!row.cellTypes) row.cellTypes = {};
+          row.cellTypes[u.colId] = u.sType;
+        } else if (row.cellTypes) {
+          delete row.cellTypes[u.colId];
+        }
+      }
+    }
+    selRange = { r1: box.r1, r2: box.r2, c1: box.c1, c2: box.c2, mode: 'cell' };
+    saveSheet();
+    renderTable();
+    updateTotalBar();
+    showToast(`${updates.length}칸을 자동으로 채웠어요`);
+  }
+
+  document.addEventListener('touchmove', (e) => {
+    if (!fillDrag) return;
+    if (e.cancelable) e.preventDefault();
+    const t = e.touches[0];
+    if (!t) return;
+    updateFillDrag(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', () => {
+    if (fillDrag) endFillDrag(true);
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => {
+    if (fillDrag) endFillDrag(false);
+  }, { passive: true });
+  document.addEventListener('pointermove', (e) => {
+    if (!fillDrag || e.pointerType === 'touch') return;
+    if (e.cancelable) e.preventDefault();
+    updateFillDrag(e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener('pointerup', (e) => {
+    if (!fillDrag || e.pointerType === 'touch') return;
+    endFillDrag(true);
+  });
+  document.addEventListener('pointercancel', (e) => {
+    if (!fillDrag || e.pointerType === 'touch') return;
+    endFillDrag(false);
+  });
 
   selCloseBtn.addEventListener('click', clearSelection);
 
