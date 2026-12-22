@@ -776,19 +776,68 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 6px;
-    margin: 2px 0 6px;
+    gap: 8px;
+    margin: 2px 0 10px;
   }
   .poop-time-chip {
     display: inline-flex;
     align-items: center;
-    padding: 4px 10px;
+    padding: 0 0 0 2px;
     border-radius: 999px;
     background: var(--surface-soft);
     border: 1px solid var(--border);
     color: var(--text);
     font-size: 13px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+  .poop-time-btn {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 6px 4px 11px;
+    min-height: 32px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poop-time-btn:active { color: var(--accent); }
+  .poop-del-btn {
+    border: none;
+    border-left: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    width: 30px;
+    height: 32px;
+    min-width: 30px;
+    min-height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poop-del-btn:active { background: rgba(224, 49, 49, 0.16); color: var(--danger); }
+  .poop-time-chip.editing { padding: 0 2px; }
+  .poop-time-chip input[type="time"] {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    padding: 2px 4px;
+    margin: 0;
+    height: 32px;
+    width: 96px;
+    min-height: 32px;
+    outline: none;
     font-variant-numeric: tabular-nums;
   }
 
@@ -2689,6 +2738,25 @@
       else localStorage.removeItem(key);
     } catch {}
   }
+  // 사용자가 보낸 3일치 💩 기록을 1회만 기본값으로 채운다. 이후 ×로 지우거나 시각을 고쳐도 다시 살아나지 않게 플래그를 남긴다.
+  const POOP_SEED_FLAG = 'cfg_poop_seed_20261222_v1';
+  const POOP_SEED_DATA = { '2026-12-19': ['13:01'], '2026-12-20': ['13:03'], '2026-12-21': ['07:57'] };
+  function seedPoopTimesOnce() {
+    try {
+      if (localStorage.getItem(POOP_SEED_FLAG) === '1') return false;
+      let changed = false;
+      Object.entries(POOP_SEED_DATA).forEach(([dateStr, seedTimes]) => {
+        const cur = loadPoopTimes(dateStr);
+        const merged = Array.from(new Set(cur.concat(seedTimes))).sort();
+        if (merged.length !== cur.length) {
+          savePoopTimes(dateStr, merged);
+          changed = true;
+        }
+      });
+      localStorage.setItem(POOP_SEED_FLAG, '1');
+      return changed;
+    } catch { return false; }
+  }
   function recordPoop(dateStr) {
     const targetDate = dateStr || selectedDate || todayStr();
     const times = loadPoopTimes(targetDate);
@@ -2725,38 +2793,136 @@
     return row;
   }
   function openPoopModal(dateStr) {
-    const times = loadPoopTimes(dateStr);
-    if (!times.length) { render(); return; }
+    if (!loadPoopTimes(dateStr).length) { render(); return; }
     const modal = document.getElementById('confirmModal');
-    document.getElementById('confirmTitle').textContent = `💩 ${formatHeaderDate(dateStr)} 기록`;
-    document.getElementById('confirmDesc').innerHTML =
-      `<div class="poop-times">${times.map(t => `<span class="poop-time-chip">${escapeHtml(t)}</span>`).join('')}</div>` +
-      `<div style="font-size:11.5px;color:var(--text-muted);">${times.length}회 기록됐어요</div>`;
+    const titleEl = document.getElementById('confirmTitle');
+    const descEl = document.getElementById('confirmDesc');
     const okBtn = document.getElementById('confirmOkBtn');
     const cancelBtn = document.getElementById('confirmCancelBtn');
-    modal.classList.add('open');
-    okBtn.textContent = '최근 1회 취소';
-    cancelBtn.textContent = '닫기';
+    let editingIndex = -1;
+
     const cleanup = () => {
       modal.classList.remove('open');
+      okBtn.style.display = '';
       okBtn.textContent = '비우기';
       cancelBtn.textContent = '취소';
       okBtn.onclick = null;
       cancelBtn.onclick = null;
       modal.onclick = null;
+      descEl.innerHTML = '';
     };
-    okBtn.onclick = () => {
+
+    const saveSorted = (times) => {
+      const sorted = times.slice().sort();
+      savePoopTimes(dateStr, sorted);
+      return sorted;
+    };
+
+    const renderBody = () => {
       const cur = loadPoopTimes(dateStr);
-      if (!cur.length) { cleanup(); render(); return; }
-      cur.pop();
-      savePoopTimes(dateStr, cur);
-      triggerHaptic(10);
-      cleanup();
-      render();
-      showToast(cur.length ? `💩 최근 1회를 취소했어요 (${cur.length}회 남음)` : '💩 기록을 모두 지웠어요');
+      if (!cur.length) {
+        editingIndex = -1;
+        cleanup();
+        render();
+        showToast('💩 기록을 모두 지웠어요');
+        return;
+      }
+      titleEl.textContent = `💩 ${formatHeaderDate(dateStr)} 기록`;
+      descEl.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'poop-times';
+      cur.forEach((t, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'poop-time-chip';
+        if (idx === editingIndex) {
+          chip.classList.add('editing');
+          const inp = document.createElement('input');
+          inp.type = 'time';
+          inp.value = t;
+          inp.setAttribute('aria-label', '💩 기록 시각 수정');
+          let done = false;
+          const finish = (save) => {
+            if (done) return;
+            done = true;
+            editingIndex = -1;
+            const nextVal = inp.value ? inp.value.slice(0, 5) : '';
+            if (save && nextVal && nextVal !== t) {
+              const next = loadPoopTimes(dateStr);
+              if (idx >= 0 && idx < next.length) {
+                next[idx] = nextVal;
+                saveSorted(next);
+                triggerHaptic(10);
+                showToast(`💩 ${t} → ${nextVal}로 수정했어요`);
+              }
+            }
+            renderBody();
+          };
+          inp.addEventListener('change', () => finish(true));
+          inp.addEventListener('blur', () => finish(false));
+          inp.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+          });
+          chip.appendChild(inp);
+        } else {
+          const tb = document.createElement('button');
+          tb.type = 'button';
+          tb.className = 'poop-time-btn';
+          tb.textContent = t;
+          tb.title = '눌러서 시각 수정';
+          tb.setAttribute('aria-label', `${t} 시각 수정`);
+          tb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            editingIndex = idx;
+            renderBody();
+          });
+          const db = document.createElement('button');
+          db.type = 'button';
+          db.className = 'poop-del-btn';
+          db.textContent = '×';
+          db.title = '이 기록 삭제';
+          db.setAttribute('aria-label', `${t} 기록 삭제`);
+          db.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const next = loadPoopTimes(dateStr);
+            if (!next.length) return;
+            editingIndex = -1;
+            next.splice(Math.min(idx, next.length - 1), 1);
+            saveSorted(next);
+            triggerHaptic(10);
+            const left = loadPoopTimes(dateStr).length;
+            if (left) {
+              renderBody();
+              render();
+              showToast(`💩 ${t} 기록을 지웠어요 (${left}회 남음)`);
+            } else {
+              renderBody();
+            }
+          });
+          chip.appendChild(tb);
+          chip.appendChild(db);
+        }
+        wrap.appendChild(chip);
+      });
+      descEl.appendChild(wrap);
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:11.5px;color:var(--text-muted);';
+      note.textContent = `${cur.length}회 기록됐어요 · 시각을 누르면 수정, ×는 삭제`;
+      descEl.appendChild(note);
+      if (editingIndex >= 0) {
+        const inp = descEl.querySelector('.poop-time-chip.editing input');
+        if (inp) {
+          try { inp.focus({ preventScroll: true }); } catch {}
+          try { if (inp.showPicker) inp.showPicker(); } catch {}
+        }
+      }
     };
+
+    okBtn.style.display = 'none';
+    cancelBtn.textContent = '닫기';
     cancelBtn.onclick = cleanup;
     modal.onclick = (ev) => { if (ev.target === modal) cleanup(); };
+    modal.classList.add('open');
+    renderBody();
   }
 
   function addMemo(text, photos = []) {
@@ -6223,6 +6389,7 @@
     closeBtn.addEventListener('click', closeCalcApp);
   })();
 
+  try { seedPoopTimesOnce(); } catch {}
   try { dedupeDuplicateMemos(); } catch {}
   render();
   jumpToLatestMemoOnce();
