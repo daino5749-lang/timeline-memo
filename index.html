@@ -2858,7 +2858,9 @@
             renderBody();
           };
           inp.addEventListener('change', () => finish(true));
-          inp.addEventListener('blur', () => finish(false));
+          // 시간 피커에서 고른 뒤 바깥을 눌러도(change보다 blur가 먼저 올 때) 고른 값이 저장되게 한다.
+          // Esc로 취소하면 브라우저가 원래 값으로 되돌리므로 nextVal === t가 되어 저장되지 않는다.
+          inp.addEventListener('blur', () => finish(true));
           inp.addEventListener('keydown', (ev) => {
             if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
           });
