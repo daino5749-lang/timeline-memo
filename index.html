@@ -794,11 +794,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
   .quick-pills::-webkit-scrollbar { display: none; }
   .quick-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
     height: 34px;
     min-width: 34px;
     padding: 0 10px;
@@ -1789,12 +1793,13 @@
   const MEMO_PREFIX = 'memo_';
   const TRASH_PREFIX = 'trash_';
   const CFG_QUICK_KEY = 'cfg_quick_btns';
+  const CFG_QUICK_POOP_KEY = 'cfg_quick_poop_v1';
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
   const CFG_THEME_KEY = 'cfg_theme';
   const CFG_BG_KEY = 'cfg_bg';
   const CFG_FONT_SIZE_KEY = 'cfg_font_size';
   const CFG_MEMO_GAP_KEY = 'cfg_memo_gap';
-  const DEFAULT_QUICK = ['1', '2', '출발', '도착', '이동'];
+  const DEFAULT_QUICK = ['1', '2', '출발', '도착', '이동', '💩'];
 
   const BG_THEMES = [
     { id: 'gray', name: '기본 그레이', value: '#ecebec', swatch: '#ecebec' },
@@ -2516,14 +2521,30 @@
 
   function getQuickBtns() {
     const raw = localStorage.getItem(CFG_QUICK_KEY);
-    if (!raw) return [...DEFAULT_QUICK];
+    if (!raw) {
+      try { localStorage.setItem(CFG_QUICK_POOP_KEY, '1'); } catch {}
+      return [...DEFAULT_QUICK];
+    }
     try {
       const p = JSON.parse(raw);
-      return Array.isArray(p) && p.length ? p : [...DEFAULT_QUICK];
+      if (!Array.isArray(p) || !p.length) {
+        try { localStorage.setItem(CFG_QUICK_POOP_KEY, '1'); } catch {}
+        return [...DEFAULT_QUICK];
+      }
+      // 💩 버튼 1회성 마이그레이션: 예전에 저장해 둔 목록 뒤에 한 번만 붙이고, 사용자가 직접 지우면 다시 넣지 않는다.
+      if (localStorage.getItem(CFG_QUICK_POOP_KEY) !== '1') {
+        if (!p.includes('💩')) {
+          p.push('💩');
+          localStorage.setItem(CFG_QUICK_KEY, JSON.stringify(p));
+        }
+        localStorage.setItem(CFG_QUICK_POOP_KEY, '1');
+      }
+      return p;
     } catch { return [...DEFAULT_QUICK]; }
   }
   function saveQuickBtns(list) {
     localStorage.setItem(CFG_QUICK_KEY, JSON.stringify(list));
+    try { localStorage.setItem(CFG_QUICK_POOP_KEY, '1'); } catch {}
   }
   function isInstantMode() {
     const raw = localStorage.getItem(CFG_INSTANT_KEY);
