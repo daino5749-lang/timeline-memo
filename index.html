@@ -729,6 +729,69 @@
     font-size: 14px;
   }
 
+  /* 타임라인 메모 영역 오른쪽 위 💩 기록 배지 */
+  .timeline-poop-row {
+    position: sticky;
+    top: calc(var(--chrome-h, 0px) + 4px);
+    z-index: 15;
+    display: flex;
+    justify-content: flex-end;
+    height: 30px;
+    margin: -2px 0 6px;
+    pointer-events: none;
+  }
+  .poop-badge {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: var(--glass-edge), 0 4px 12px rgba(0, 0, 0, 0.08);
+    transition: transform 0.08s ease;
+  }
+  .poop-badge:active { transform: scale(0.92); }
+  .poop-badge .poop-ico { font-size: 15px; line-height: 1; }
+  .poop-badge .poop-count {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .poop-times {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 2px 0 6px;
+  }
+  .poop-time-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Subviews: Tags / Search / Settings */
   .panel-card {
     background: var(--surface);
@@ -1792,6 +1855,7 @@
 (function() {
   const MEMO_PREFIX = 'memo_';
   const TRASH_PREFIX = 'trash_';
+  const POOP_PREFIX = 'poop_';
   const CFG_QUICK_KEY = 'cfg_quick_btns';
   const CFG_QUICK_POOP_KEY = 'cfg_quick_poop_v1';
   const CFG_INSTANT_KEY = 'cfg_instant_mode';
@@ -2611,6 +2675,90 @@
     }
   }
 
+  // 💩 기록: 날짜별로 누른 시각(HH:MM)을 poop_YYYY-MM-DD 키에 배열로 저장한다.
+  function loadPoopTimes(dateStr) {
+    try {
+      const arr = JSON.parse(localStorage.getItem(POOP_PREFIX + dateStr) || '[]');
+      return Array.isArray(arr) ? arr.filter(t => typeof t === 'string' && t) : [];
+    } catch { return []; }
+  }
+  function savePoopTimes(dateStr, times) {
+    const key = POOP_PREFIX + dateStr;
+    try {
+      if (Array.isArray(times) && times.length) localStorage.setItem(key, JSON.stringify(times));
+      else localStorage.removeItem(key);
+    } catch {}
+  }
+  function recordPoop(dateStr) {
+    const targetDate = dateStr || selectedDate || todayStr();
+    const times = loadPoopTimes(targetDate);
+    times.push(timeStr());
+    savePoopTimes(targetDate, times);
+    triggerHaptic(12);
+    render();
+    const isToday = targetDate === todayStr();
+    showToast(`💩 ${isToday ? '오늘 ' : ''}기록됐어요 (${times.length}회)`);
+  }
+  function buildPoopBadge(dateStr, times) {
+    const row = document.createElement('div');
+    row.className = 'timeline-poop-row';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'poop-badge';
+    btn.title = '눌러서 기록 시각 보기';
+    btn.setAttribute('aria-label', `💩 기록 ${times.length}회, 눌러서 시각 보기`);
+    const ico = document.createElement('span');
+    ico.className = 'poop-ico';
+    ico.textContent = '💩';
+    btn.appendChild(ico);
+    if (times.length >= 2) {
+      const cnt = document.createElement('span');
+      cnt.className = 'poop-count';
+      cnt.textContent = String(times.length);
+      btn.appendChild(cnt);
+    }
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPoopModal(dateStr);
+    });
+    row.appendChild(btn);
+    return row;
+  }
+  function openPoopModal(dateStr) {
+    const times = loadPoopTimes(dateStr);
+    if (!times.length) { render(); return; }
+    const modal = document.getElementById('confirmModal');
+    document.getElementById('confirmTitle').textContent = `💩 ${formatHeaderDate(dateStr)} 기록`;
+    document.getElementById('confirmDesc').innerHTML =
+      `<div class="poop-times">${times.map(t => `<span class="poop-time-chip">${escapeHtml(t)}</span>`).join('')}</div>` +
+      `<div style="font-size:11.5px;color:var(--text-muted);">${times.length}회 기록됐어요</div>`;
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+    modal.classList.add('open');
+    okBtn.textContent = '최근 1회 취소';
+    cancelBtn.textContent = '닫기';
+    const cleanup = () => {
+      modal.classList.remove('open');
+      okBtn.textContent = '비우기';
+      cancelBtn.textContent = '취소';
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      modal.onclick = null;
+    };
+    okBtn.onclick = () => {
+      const cur = loadPoopTimes(dateStr);
+      if (!cur.length) { cleanup(); render(); return; }
+      cur.pop();
+      savePoopTimes(dateStr, cur);
+      triggerHaptic(10);
+      cleanup();
+      render();
+      showToast(cur.length ? `💩 최근 1회를 취소했어요 (${cur.length}회 남음)` : '💩 기록을 모두 지웠어요');
+    };
+    cancelBtn.onclick = cleanup;
+    modal.onclick = (ev) => { if (ev.target === modal) cleanup(); };
+  }
+
   function addMemo(text, photos = []) {
     const clean = (text || '').trim();
     const cleanPhotos = Array.isArray(photos) ? photos.filter(Boolean) : [];
@@ -2807,6 +2955,11 @@
             if (k.startsWith('trash_') && typeof v === 'string') localStorage.setItem(k, v);
           });
         }
+        if (!Array.isArray(parsed) && parsed.poop && typeof parsed.poop === 'object') {
+          Object.entries(parsed.poop).forEach(([k, v]) => {
+            if (k.startsWith('poop_') && typeof v === 'string') localStorage.setItem(k, v);
+          });
+        }
         if (!Array.isArray(parsed) && typeof parsed.emoTrash === 'string') {
           localStorage.setItem('emo_trash_list', parsed.emoTrash);
         }
@@ -2940,6 +3093,10 @@
       b.className = 'quick-btn';
       b.textContent = val;
       b.addEventListener('click', () => {
+        if (val === '💩') {
+          recordPoop(selectedDate);
+          return;
+        }
         if (isInstantMode()) {
           addMemo(val);
         } else {
@@ -3467,9 +3624,14 @@
     });
 
     if (currentTab === 'timeline') {
+      const poopTimes = loadPoopTimes(selectedDate);
+      if (poopTimes.length) main.appendChild(buildPoopBadge(selectedDate, poopTimes));
       const dayItems = allMemos.filter(m => m.date === selectedDate);
       if (!dayItems.length) {
-        main.innerHTML = `<div class="empty-box">${formatHeaderDate(selectedDate)} 기록이 아직 없어요.<br>아래 <b>1</b> · <b>2</b>나 <b>+</b> 버튼을 눌러 남겨 보세요!</div>`;
+        const empty = document.createElement('div');
+        empty.className = 'empty-box';
+        empty.innerHTML = `${formatHeaderDate(selectedDate)} 기록이 아직 없어요.<br>아래 <b>1</b> · <b>2</b>나 <b>+</b> 버튼을 눌러 남겨 보세요!`;
+        main.appendChild(empty);
         return;
       }
       main.appendChild(buildTimelineRows(dayItems));
@@ -4849,12 +5011,14 @@
     const settingsSnap = {};
     const numsumSnap = {};
     const trashSnap = {};
+    const poopSnap = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k) continue;
       if (k.startsWith('cfg_')) settingsSnap[k] = localStorage.getItem(k);
       else if (k.startsWith('numsum_')) numsumSnap[k] = localStorage.getItem(k);
       else if (k.startsWith('trash_')) trashSnap[k] = localStorage.getItem(k);
+      else if (k.startsWith('poop_')) poopSnap[k] = localStorage.getItem(k);
     }
     const setJsonPayload = (memosList) => {
       const fullBackup = {
@@ -4863,6 +5027,7 @@
         settings: settingsSnap,
         numsum: numsumSnap,
         trash: trashSnap,
+        poop: poopSnap,
         emoTrash: localStorage.getItem('emo_trash_list') || '[]'
       };
       const jsonStr = JSON.stringify(fullBackup);
@@ -4901,11 +5066,19 @@
     });
   })();
 
+  function syncChromeHeight() {
+    const tc = document.querySelector('.top-chrome');
+    if (!tc) return;
+    const h = Math.round(tc.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty('--chrome-h', h + 'px');
+  }
+
   function render() {
     const mainEl = document.getElementById('mainContent');
     const prevScroll = mainEl ? mainEl.scrollTop : 0;
     const allMemos = loadMemos();
     renderCalendar(allMemos);
+    syncChromeHeight();
     renderMain(allMemos);
     renderQuickPills();
     if (currentTab === 'settings') updateExport(allMemos);
@@ -5431,6 +5604,10 @@
     return touchX >= zoneLeft && touchX <= zoneRight && touchY >= r.top - 10 && touchY <= r.bottom + 10;
   }
   const topChromeEl = document.querySelector('.top-chrome');
+  window.addEventListener('resize', syncChromeHeight);
+  if (window.ResizeObserver && topChromeEl) {
+    try { new ResizeObserver(syncChromeHeight).observe(topChromeEl); } catch {}
+  }
   let dayStartX = 0, dayStartY = 0, dayDx = 0, daySwipeAllowed = false, dayHorizontal = null;
   function onDayTouchStart(e) {
     if (currentTab !== 'timeline' || e.touches.length !== 1) { daySwipeAllowed = false; return; }
