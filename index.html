@@ -3286,6 +3286,13 @@
             if (k.startsWith('poop_') && typeof v === 'string') localStorage.setItem(k, v);
           });
         }
+        // 통합 백업의 돈 계산기 섹션(moneyCalc)이 있으면 같은 오리진의 저장값과 커스텀 폰트를 함께 복원한다.
+        if (!Array.isArray(parsed)) {
+          const calcBackup = parsed.moneyCalc || parsed.calc;
+          if (calcBackup && typeof calcBackup === 'object') {
+            try { applyMoneyCalcBackup(calcBackup); } catch {}
+          }
+        }
         if (!Array.isArray(parsed) && typeof parsed.emoTrash === 'string') {
           localStorage.setItem('emo_trash_list', parsed.emoTrash);
         }
@@ -5320,6 +5327,119 @@
     wrap.appendChild(buildTimelineRows(matched, true));
   }
 
+  // 🧮 돈 계산기(MemoCalc) 통합 백업: 같은 오리진의 localStorage(memocalc_*)와 IndexedDB(MoneyCalcFontsDB)를 읽고 복원한다.
+  // GitHub Pages는 메모(/timeline-memo/)와 계산기(/timeline-memo/calc/)가 같은 오리진이고,
+  // 피클 미니앱은 계산기가 srcdoc iframe(부모와 같은 오리진)이라 이 페이지에서 바로 접근할 수 있다.
+  const CALC_LS_PREFIX = 'memocalc_';
+  const CALC_FONT_DB_NAME = 'MoneyCalcFontsDB';
+  const CALC_FONT_STORE = 'fonts';
+  function arrayBufferToBase64(buf) {
+    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+  function base64ToArrayBuffer(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function collectMoneyCalcStorage() {
+    const storage = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(CALC_LS_PREFIX)) continue;
+        const v = localStorage.getItem(k);
+        if (typeof v === 'string') storage[k] = v;
+      }
+    } catch {}
+    return storage;
+  }
+  function openCalcFontDB() {
+    return new Promise((resolve, reject) => {
+      try {
+        if (!window.indexedDB) { reject(new Error('no_idb')); return; }
+        const req = indexedDB.open(CALC_FONT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(CALC_FONT_STORE)) req.result.createObjectStore(CALC_FONT_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) { reject(e); }
+    });
+  }
+  async function collectMoneyCalcFont() {
+    try {
+      const db = await openCalcFontDB();
+      const rec = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(CALC_FONT_STORE, 'readonly');
+          const req = tx.objectStore(CALC_FONT_STORE).get('custom');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      });
+      try { db.close(); } catch {}
+      if (rec && rec.buf) {
+        let buf = null;
+        if (rec.buf instanceof ArrayBuffer) buf = rec.buf;
+        else if (rec.buf && typeof rec.buf.byteLength === 'number') {
+          const off = rec.buf.byteOffset || 0;
+          buf = rec.buf.buffer.slice(off, off + rec.buf.byteLength);
+        }
+        if (buf) return { name: rec.name || '커스텀 폰트', base64: arrayBufferToBase64(buf) };
+      }
+    } catch {}
+    return null;
+  }
+  async function restoreMoneyCalcFont(font) {
+    if (!font || typeof font.base64 !== 'string' || !font.base64) return false;
+    try {
+      const buf = base64ToArrayBuffer(font.base64);
+      const db = await openCalcFontDB();
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(CALC_FONT_STORE, 'readwrite');
+          tx.objectStore(CALC_FONT_STORE).put({ name: font.name || '커스텀 폰트', buf }, 'custom');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch { resolve(); }
+      });
+      try { db.close(); } catch {}
+      return true;
+    } catch { return false; }
+  }
+  function applyMoneyCalcBackup(calcBackup) {
+    if (!calcBackup || typeof calcBackup !== 'object') return false;
+    const storage = (calcBackup.storage && typeof calcBackup.storage === 'object') ? calcBackup.storage
+      : ((calcBackup.localStorage && typeof calcBackup.localStorage === 'object') ? calcBackup.localStorage : null);
+    let restoredKeys = 0;
+    if (storage) {
+      const entries = Object.entries(storage).filter(([k, v]) => typeof k === 'string' && k.startsWith(CALC_LS_PREFIX) && typeof v === 'string');
+      if (entries.length) {
+        try {
+          const removeKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(CALC_LS_PREFIX)) removeKeys.push(k);
+          }
+          removeKeys.forEach(k => { try { localStorage.removeItem(k); } catch {} });
+          entries.forEach(([k, v]) => { try { localStorage.setItem(k, v); restoredKeys++; } catch {} });
+        } catch {}
+      }
+    }
+    // 이미 로드된 계산기 iframe이 있으면 다음 진입 때 복원된 저장값을 다시 읽도록 비운다.
+    try { if (typeof window.__resetCalcAppFrame === 'function') window.__resetCalcAppFrame(); } catch {}
+    if (calcBackup.font) restoreMoneyCalcFont(calcBackup.font).catch(() => {});
+    return restoredKeys > 0;
+  }
+
   function updateExport(allMemos) {
     const now = new Date();
     const stamp = `${todayStr(now)}_${String(now.getHours()).padStart(2,'0')}.${String(now.getMinutes()).padStart(2,'0')}`;
@@ -5346,7 +5466,7 @@
       else if (k.startsWith('trash_')) trashSnap[k] = localStorage.getItem(k);
       else if (k.startsWith('poop_')) poopSnap[k] = localStorage.getItem(k);
     }
-    const setJsonPayload = (memosList) => {
+    const setJsonPayload = (memosList, calcData) => {
       const fullBackup = {
         version: 2,
         memos: memosList,
@@ -5354,7 +5474,8 @@
         numsum: numsumSnap,
         trash: trashSnap,
         poop: poopSnap,
-        emoTrash: localStorage.getItem('emo_trash_list') || '[]'
+        emoTrash: localStorage.getItem('emo_trash_list') || '[]',
+        moneyCalc: calcData || { storage: {}, font: null }
       };
       const jsonStr = JSON.stringify(fullBackup);
       const jsonBlob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -5366,10 +5487,18 @@
       jsonLink.download = `Memo_${stamp}.json`;
       window._lastExportJsonPayload = { filename: `Memo_${stamp}.json`, content: jsonStr, mime: 'application/json;charset=utf-8' };
     };
-    setJsonPayload(allMemos);
-    if (allMemos.some(m => Array.isArray(m.photoRefs) && m.photoRefs.length)) {
-      hydrateMemosPhotos(allMemos).then(setJsonPayload).catch(() => {});
-    }
+    const calcStorage = collectMoneyCalcStorage();
+    setJsonPayload(allMemos, { storage: calcStorage, font: null });
+    const calcPromise = collectMoneyCalcFont()
+      .then((font) => ({ storage: calcStorage, font }))
+      .catch(() => ({ storage: calcStorage, font: null }));
+    const memosPromise = allMemos.some(m => Array.isArray(m.photoRefs) && m.photoRefs.length)
+      ? hydrateMemosPhotos(allMemos).catch(() => allMemos)
+      : Promise.resolve(allMemos);
+    Promise.all([memosPromise, calcPromise]).then(([memosList, calcData]) => {
+      setJsonPayload(memosList, calcData);
+      updateBackupReminderUI();
+    }).catch(() => {});
     updateBackupReminderUI();
   }
 
@@ -6542,6 +6671,12 @@
     window.openCalcApp = () => {
       ensureCalcLoaded();
       overlay.classList.add('open');
+    };
+    // 통합 백업 복원 뒤 호출: iframe을 비워 다음에 계산기를 열 때 저장소에서 새로 읽게 한다.
+    window.__resetCalcAppFrame = () => {
+      try { frame.removeAttribute('src'); } catch {}
+      try { frame.removeAttribute('srcdoc'); } catch {}
+      calcLoading = false;
     };
     function closeCalcApp() {
       overlay.classList.remove('open');
